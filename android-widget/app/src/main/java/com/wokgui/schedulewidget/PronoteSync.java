@@ -124,7 +124,8 @@ final class PronoteSync {
         CheckBox notify=new CheckBox(a);notify.setText("Notifier les modifications");notify.setChecked(old.optBoolean("notify",true));layout.addView(notify);
         Runnable visibility=()->{boolean show=group.getCheckedRadioButtonId()==pronote.getId();status.setVisibility(show?android.view.View.VISIBLE:android.view.View.GONE);url.setVisibility(status.getVisibility());notify.setVisibility(status.getVisibility());};
         group.setOnCheckedChangeListener((g,checked)->visibility.run());visibility.run();
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Source de l’emploi du temps").setView(layout).setNegativeButton("Fermer",null).setPositiveButton("Enregistrer",null).create();
+        TextView heading=new TextView(a);heading.setText("Source de l’emploi du temps");heading.setGravity(android.view.Gravity.CENTER);heading.setTextSize(20);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setPadding(p,p,p,0);
+        AlertDialog dialog=new AlertDialog.Builder(a).setCustomTitle(heading).setView(layout).setNegativeButton("Fermer",null).setPositiveButton("Enregistrer",null).create();
         dialog.setOnShowListener(v->{
             android.widget.Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             group.setOnCheckedChangeListener((g,checked)->{visibility.run();save.setText(checked==pronote.getId()?"Synchroniser maintenant":"Enregistrer");});
