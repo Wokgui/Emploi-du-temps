@@ -38,7 +38,7 @@ final class CalendarNavigation757Ui {
                 function viewedDate757(){return add757(new Date(),dayOffset757)}
                 function viewedMonday757(){return add757(monday757(new Date()),weekOffset757*7)}
                 function actual757(d){return same757(start757(d),start757(new Date()))}
-                window.edtViewedDate757=viewedDate757;window.edtWeekLetterForDate757=weekLetter757;window.edtDayKeyForDate757=dayKey757;window.edtIsActualDate757=actual757;
+                window.edtViewedDate757=viewedDate757;window.edtViewedMonday757=viewedMonday757;window.edtWeekLetterForDate757=weekLetter757;window.edtDayKeyForDate757=dayKey757;window.edtIsActualDate757=actual757;
 
                 const style=document.createElement('style');style.id='calendarNavigation757Style';style.textContent=
                   '#viewToday .dayTitle{display:grid!important;grid-template-columns:36px minmax(0,1fr) 36px!important;grid-template-rows:auto auto!important;align-items:center!important;column-gap:5px!important}'+

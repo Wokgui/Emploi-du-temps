@@ -70,20 +70,24 @@ final class PronoteSync {
         HttpURLConnection conn=null;
         try{
             conn=(HttpURLConnection)validate(raw).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(15000);conn.setRequestProperty("Accept","text/calendar");
-            if(conn.getResponseCode()!=200)throw new IOException();
+            int response=conn.getResponseCode();if(response!=200)throw new SyncProblem("Le serveur PRONOTE répond HTTP "+response+".");
             ByteArrayOutputStream data=new ByteArrayOutputStream();
             try(InputStream in=conn.getInputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(Thread.currentThread().isInterrupted()||data.size()+n>8*1024*1024)throw new IOException();data.write(b,0,n);}}
-            JSONObject parsed=PronoteCalendar.parse(new String(data.toByteArray(),StandardCharsets.UTF_8));boolean changed,notify;
+            JSONObject parsed;
+            try { parsed=PronoteCalendar.parse(new String(data.toByteArray(),StandardCharsets.UTF_8)); }
+            catch (Exception problem) { throw new SyncProblem("Le calendrier reçu n’a pas pu être lu ("+problem.getClass().getSimpleName()+")."); }
+            boolean changed,notify;
             synchronized(PronoteSync.class){
                 JSONObject current=read(c,id);if(!enabled(current)||!raw.equals(current.optString("url"))||Thread.currentThread().isInterrupted())return true;
                 JSONObject previous=current.optJSONObject("cache");changed=previous==null||!previous.toString().equals(parsed.toString());
                 JSONObject next=new JSONObject(current.toString()).put("cache",parsed).put("last",System.currentTimeMillis());next.remove("error");write(c,id,next);
                 notify=changed&&previous!=null&&next.optBoolean("notify");
             }
-            if(changed&&id.equals(key(c))){if(notify)notifyChange(c);refresh(c);}
+            if(id.equals(key(c))){if(changed&&notify)notifyChange(c);refresh(c);}
             return true;
         }catch(Exception e){
-            synchronized(PronoteSync.class){try{JSONObject current=read(c,id);if(enabled(current)&&raw.equals(current.optString("url"))){JSONObject next=new JSONObject(current.toString());next.put("error","Actualisation impossible : dernier emploi du temps conservé.");write(c,id,next);}}catch(Exception ignored){}}
+            synchronized(PronoteSync.class){try{JSONObject current=read(c,id);if(enabled(current)&&raw.equals(current.optString("url"))){JSONObject next=new JSONObject(current.toString());next.put("error",e instanceof SyncProblem?e.getMessage():e instanceof java.net.SocketTimeoutException?"Délai de réponse dépassé.":e instanceof IOException?"Connexion à PRONOTE impossible.":"Échec de la synchronisation.");write(c,id,next);}}catch(Exception ignored){}}
+            if(id.equals(key(c)))refresh(c);
             return false;
         }finally{if(conn!=null)conn.disconnect();}
     }
@@ -96,27 +100,57 @@ final class PronoteSync {
             m.notify(78103,new Notification.Builder(c,"pronote781").setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Emploi du temps modifié").setContentText("De nouvelles données sont disponibles.").setContentIntent(pi).setAutoCancel(true).build());
         }catch(Exception ignored){}
     }
+    private static final class SyncProblem extends IOException {
+        SyncProblem(String message){super(message);}
+    }
+    private static int count(JSONObject cache){
+        if(cache==null)return 0;JSONObject days=cache.optJSONObject("days");if(days==null)return 0;int total=0;
+        Iterator<String> keys=days.keys();while(keys.hasNext()){JSONArray rows=days.optJSONArray(keys.next());if(rows!=null)total+=rows.length();}
+        return total;
+    }
+    static String status(Context c){
+        JSONObject x=read(c,key(c));if(!enabled(x))return "Saisie manuelle";
+        JSONObject cache=x.optJSONObject("cache");
+        if(x.has("error"))return x.optString("error")+(cache==null?" Aucun cours importé.":" Dernier emploi du temps conservé.");
+        if(cache==null)return "PRONOTE : aucune synchronisation réussie pour le moment.";
+        return "PRONOTE : "+count(cache)+" cours reçus, du "+cache.optString("first")+" au "+cache.optString("last")+". Dernière actualisation : "+java.text.DateFormat.getDateTimeInstance().format(new Date(x.optLong("last")));
+    }
     static void showDialog(Activity a,Runnable onChanged){
         String id=key(a);JSONObject old=read(a,id);
         LinearLayout layout=new LinearLayout(a);layout.setOrientation(LinearLayout.VERTICAL);int p=(int)(16*a.getResources().getDisplayMetrics().density);layout.setPadding(p,p,p,0);
         RadioGroup group=new RadioGroup(a);RadioButton manual=new RadioButton(a),pronote=new RadioButton(a);manual.setId(android.view.View.generateViewId());pronote.setId(android.view.View.generateViewId());manual.setText("Saisie manuelle (semaines types)");pronote.setText("PRONOTE (synchronisation automatique)");group.addView(manual);group.addView(pronote);group.check(enabled(old)?pronote.getId():manual.getId());layout.addView(group);
-        TextView status=new TextView(a);JSONObject cache=old.optJSONObject("cache");
-        String msg=old.optString("url").isEmpty()?"Copie le lien iCal depuis PRONOTE.":"Lien enregistré. Laisser vide pour le conserver.";
-        if(cache!=null)msg+="\nPériode reçue : "+cache.optString("first")+" → "+cache.optString("last")+"\nDernière actualisation : "+java.text.DateFormat.getDateTimeInstance().format(new Date(old.optLong("last")));
-        if(old.has("error"))msg+="\n"+old.optString("error");status.setText(msg);layout.addView(status);
-        EditText url=new EditText(a);url.setSingleLine(true);url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);url.setHint("Coller le lien iCal HTTPS");layout.addView(url);
+        TextView status=new TextView(a);status.setText(old.optString("url").isEmpty()?"Copie le lien iCal depuis PRONOTE.":status(a));layout.addView(status);
+        EditText url=new EditText(a);url.setSingleLine(true);url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);url.setHint(old.optString("url").isEmpty()?"Coller le lien iCal HTTPS":"Lien enregistré (laisser vide pour le conserver)");layout.addView(url);
         CheckBox notify=new CheckBox(a);notify.setText("Notifier les modifications");notify.setChecked(old.optBoolean("notify",true));layout.addView(notify);
         Runnable visibility=()->{boolean show=group.getCheckedRadioButtonId()==pronote.getId();status.setVisibility(show?android.view.View.VISIBLE:android.view.View.GONE);url.setVisibility(status.getVisibility());notify.setVisibility(status.getVisibility());};
         group.setOnCheckedChangeListener((g,checked)->visibility.run());visibility.run();
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Source de l’emploi du temps").setView(layout).setNegativeButton("Annuler",null).setPositiveButton("Enregistrer",null).create();
-        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
-            boolean use=group.getCheckedRadioButtonId()==pronote.getId();String value=url.getText().toString().trim();
-            try{
-                synchronized(PronoteSync.class){JSONObject current=read(a,id);if(value.isEmpty()||!use)value=current.optString("url");if(use)validate(value);
-                    JSONObject next=value.equals(current.optString("url"))?new JSONObject(current.toString()):new JSONObject();next.put("url",value).put("selected",use).put("notify",notify.isChecked());write(a,id,next);}
-                if(use&&notify.isChecked()&&Build.VERSION.SDK_INT>=33&&a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},781);
-                schedule(a);refreshSoon(a);refresh(a);dialog.dismiss();onChanged.run();
-            }catch(Exception e){url.setError("Lien iCal PRONOTE HTTPS invalide");}
-        }));dialog.show();
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Source de l’emploi du temps").setView(layout).setNegativeButton("Fermer",null).setPositiveButton("Enregistrer",null).create();
+        dialog.setOnShowListener(v->{
+            android.widget.Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            group.setOnCheckedChangeListener((g,checked)->{visibility.run();save.setText(checked==pronote.getId()?"Synchroniser maintenant":"Enregistrer");});
+            save.setText(group.getCheckedRadioButtonId()==pronote.getId()?"Synchroniser maintenant":"Enregistrer");
+            save.setOnClickListener(w->{
+                boolean use=group.getCheckedRadioButtonId()==pronote.getId();String value=url.getText().toString().trim();
+                try{
+                    synchronized(PronoteSync.class){JSONObject current=read(a,id);if(value.isEmpty()||!use)value=current.optString("url");if(use)validate(value);
+                        JSONObject next=value.equals(current.optString("url"))?new JSONObject(current.toString()):new JSONObject();next.put("url",value).put("selected",use).put("notify",notify.isChecked());write(a,id,next);}
+                    schedule(a);
+                    if(!use){refresh(a);dialog.dismiss();onChanged.run();return;}
+                    if(notify.isChecked()&&Build.VERSION.SDK_INT>=33&&a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},781);
+                    status.setText("Synchronisation en cours…");save.setEnabled(false);manual.setEnabled(false);pronote.setEnabled(false);url.setEnabled(false);url.setText("");
+                    Context app=a.getApplicationContext();
+                    EXEC.execute(()->{
+                        boolean ok=sync(app);
+                        a.runOnUiThread(()->{
+                            if(a.isFinishing()||a.isDestroyed())return;
+                            if(dialog.isShowing()){
+                                status.setText(status(a));save.setEnabled(true);manual.setEnabled(true);pronote.setEnabled(true);url.setEnabled(true);
+                            }else Toast.makeText(a,ok?"PRONOTE actualisé":"Échec PRONOTE : voir les réglages",Toast.LENGTH_LONG).show();
+                            onChanged.run();
+                        });
+                    });
+                }catch(Exception e){url.setError("Lien iCal PRONOTE HTTPS invalide");}
+            });
+        });dialog.show();
     }
 }

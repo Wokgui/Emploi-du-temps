@@ -1742,12 +1742,16 @@ final class TimetableCoreUi {
                 }
 
                 function renderWeekDynamic(){
-                  state=weeks[activeWeek];$('weekTitleLetter').textContent=activeWeek;
+                  const oldDisplayState=state;
+                  const imported=window.pronoteDisplayWeek782&&window.pronoteDisplayWeek782(activeWeek,'week');
+                  state=imported||weeks[activeWeek];$('weekTitleLetter').textContent=activeWeek;
+                  try {
                   const box=$('weekGrid'),times=dynamicWeekTimes();box.innerHTML='';
                   const corner=document.createElement('div');corner.className='wh timecol';corner.textContent='H';box.appendChild(corner);
                   for(const d of DAYS){const h=document.createElement('div');h.className='wh day';h.textContent=NAMES[d];box.appendChild(h)}
                   for(const t of times)appendRegularWeekRow(box,t);
                   syncBreakCells();fitBreakLabels();polishWeekNowMarker();decorateCourseBadges();if(window.refreshCourseColors)window.refreshCourseColors();
+                  } finally { if(imported)state=oldDisplayState; }
                 }
 
                 function bindOverrides(){

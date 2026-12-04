@@ -408,7 +408,7 @@ public class MainActivity extends Activity {
     private void refreshScheduleAndUi() {
         if (webView == null || !pageLoaded) return;
         webView.evaluateJavascript(
-                "if(window.reloadSchedule){reloadSchedule();}if(window.refreshCourseWidgetLabelCache648){refreshCourseWidgetLabelCache648();}",
+                "if(window.reloadSchedule){reloadSchedule();}if(window.refreshCourseWidgetLabelCache648){refreshCourseWidgetLabelCache648();}if(window.refreshPronoteDisplay){refreshPronoteDisplay();}",
                 value -> {
                     if (webView == null || !pageLoaded) return;
                     if (!forceWeekOpening) {
@@ -670,6 +670,8 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void setCurrentWeek(String letter) { ScheduleStore.setCurrentWeekLetter(MainActivity.this, letter); }
 
+        @JavascriptInterface public boolean isPronoteSelected() { return PronoteSync.selected(MainActivity.this); }
+        @JavascriptInterface public String pronoteStatus() { return PronoteSync.status(MainActivity.this); }
         @JavascriptInterface public void configurePronote() { runOnUiThread(() -> PronoteSync.showDialog(MainActivity.this, MainActivity.this::refreshScheduleAndUi)); }
         @JavascriptInterface public String loadEffectiveCourses(String yyyyMmDd) {
             JSONObject root = new JSONObject();
@@ -681,7 +683,7 @@ public class MainActivity extends Activity {
                 root.put("dayOff", !PronoteSync.selected(MainActivity.this) && AdvancedSettingsStore.isDayOff(MainActivity.this, date));
                 for (ScheduleData.Course c : ScheduleStore.getCourses(MainActivity.this, date)) {
                     JSONObject o = new JSONObject();
-                    o.put("start", c.start); o.put("end", c.end); o.put("label", c.label); o.put("room", c.room); o.put("slot", c.slot); o.put("uncertain", c.uncertain); o.put("color", c.color);
+                    o.put("start", c.start); o.put("end", c.end); o.put("label", c.label); o.put("room", c.room); o.put("slot", c.slot); o.put("uncertain", c.uncertain); o.put("color", c.color); o.put("badge", c.badge);
                     arr.put(o);
                 }
                 root.put("courses", arr);

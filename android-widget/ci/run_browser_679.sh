@@ -29,3 +29,5 @@ EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/ve
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/verify_ui_777.cjs
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/verify_ui_778.cjs
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/verify_ui_779.cjs
+
+EDT_UI_CHUNKS=smoke-browser/chunks timeout 90s node android-widget/ci/browser/verify_pronote_782.cjs

@@ -30,8 +30,8 @@ assert.ok((condensedRow.match(/android:autoSizeTextType="uniform"/g)||[]).length
 assert.match(condensedRow,/android:autoSizeMinTextSize="3sp"/);
 assert.match(adaptiveLayout,/android:id="@\+id\/adaptiveDayRows"/);
 assert.doesNotMatch(adaptiveLayout,/ListView|upcomingList|setRemoteAdapter/);
-assert.match(gradle,/versionCode 781001/);
-assert.match(gradle,/versionName '7[.]81'/);
+assert.match(gradle,/versionCode 782001/);
+assert.match(gradle,/versionName '7[.]82'/);
 
 console.log('ui_779_condensed_uses_real_weighted_host_height=passed');
 console.log('ui_779_condensed_adaptive_layout_has_no_list_owner=passed');
