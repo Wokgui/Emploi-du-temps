@@ -63,11 +63,12 @@ final class WeekAppearance658Ui {
                 function gapCell(cell){return !!(cell&&cell.classList.contains('gapCell'))}
                 function cleanInline(element){['background','background-color','box-shadow','outline','border-left','border-right','border-top','border-bottom','border-left-color','border-right-color','border-top-color','border-bottom-color','border-radius','padding','margin','color'].forEach(p=>element.style.removeProperty(p));element.removeAttribute('data-midi-edge-v14')}
                 function cleanCell(cell){
-                  cell.classList.remove('week658Course','week658Free','week658Gap','week658Lunch','week658LunchTop','week658LunchBottom','week658LunchRowTop','week658LunchRowBottom','week658LunchCourseBoundary','week662NamedGap');
+                  if(!courseCell(cell))cell.classList.remove('week658Course');
+                  cell.classList.remove('week658Free','week658Gap','week658Lunch','week658LunchTop','week658LunchBottom','week658LunchRowTop','week658LunchRowBottom','week658LunchCourseBoundary','week662NamedGap');
                   cell.querySelectorAll(':scope > .week658LunchLabel,:scope > .week662GapLabel').forEach(x=>x.remove());cleanInline(cell);
                 }
                 function courseOverlaps(day,start,end){
-                  try{const list=weeks[activeWeek]&&weeks[activeWeek][day]?weeks[activeWeek][day].courses:[];return (list||[]).some(c=>toMin(c.start)<end&&toMin(c.end)>start)}catch(e){return false}
+                  try{const projected=window.pronoteDisplayWeek782&&window.pronoteDisplayWeek782(activeWeek,'week');const source=projected||weeks[activeWeek];const list=source&&source[day]?source[day].courses:[];return (list||[]).some(c=>toMin(c.start)<end&&toMin(c.end)>start)}catch(e){return false}
                 }
                 function paint(){
                   const grid=document.getElementById('weekGrid');if(!grid)return;const settings=load(),advanced=nativeRoot(),showLunch=advanced.showLunchWeek!==false,showGaps=advanced.showBreaksWeek!==false,data=rowsOf(grid);if(!data.rows.length)return;

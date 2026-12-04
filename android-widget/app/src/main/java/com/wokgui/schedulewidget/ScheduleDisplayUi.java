@@ -859,13 +859,27 @@ final class ScheduleDisplayUi {
                 }
 
                 function paintHorizontalNow(grid,rows){
-                  removeLegacyNow(grid);if(typeof mode!=='undefined'&&mode!=='week')return;
-                  try{if(typeof activeWeek!=='undefined'&&typeof currentWeek!=='undefined'&&activeWeek!==currentWeek)return}catch(e){}
-                  const now=new Date(),js=now.getDay(),day=js===0?1:js+1,di=(typeof DAYS!=='undefined'&&Array.isArray(DAYS))?DAYS.indexOf(day):-1;if(di<0)return;
-                  const list=(typeof weeks!=='undefined'&&typeof currentWeek!=='undefined'&&weeks[currentWeek]&&weeks[currentWeek][day]&&Array.isArray(weeks[currentWeek][day].courses))?weeks[currentWeek][day].courses:[];
-                  const minute=now.getHours()*60+now.getMinutes(),course=list.find(c=>minute>=toMin(c.start)&&minute<toMin(c.end));if(!course)return;
-                  const row=rows.find(r=>r.start===toMin(course.start)&&r.end===toMin(course.end));if(!row)return;const cell=row.cells[di];if(!cell||!cell.classList.contains('has'))return;
+                  if(typeof mode!=='undefined'&&mode!=='week'){removeLegacyNow(grid);return}
+                  if(document.documentElement.classList.contains('edtOtherWeek757')){removeLegacyNow(grid);return}
+                  try{if(typeof activeWeek!=='undefined'&&typeof currentWeek!=='undefined'&&activeWeek!==currentWeek){removeLegacyNow(grid);return}}catch(e){}
+                  const now=new Date(),js=now.getDay(),day=js===0?1:js+1,di=(typeof DAYS!=='undefined'&&Array.isArray(DAYS))?DAYS.indexOf(day):-1;
+                  if(di<0){removeLegacyNow(grid);return}
+                  const projected=window.pronoteDisplayWeek782&&window.pronoteDisplayWeek782(currentWeek,'today');
+                  const source=projected||weeks[currentWeek];
+                  const list=source&&source[day]&&Array.isArray(source[day].courses)?source[day].courses:[];
+                  const minute=now.getHours()*60+now.getMinutes(),course=list.find(c=>minute>=toMin(c.start)&&minute<toMin(c.end));
+                  if(!course){removeLegacyNow(grid);return}
+                  const row=rows.find(r=>r.start===toMin(course.start)&&r.end===toMin(course.end));const cell=row&&row.cells[di];
+                  if(!cell||!cell.classList.contains('has')){removeLegacyNow(grid);return}
                   const frac=(minute-toMin(course.start))/Math.max(1,toMin(course.end)-toMin(course.start)),top=Math.max(0,Math.min(100,frac*100)).toFixed(4)+'%';
+                  const bars=grid.querySelectorAll('.now70Bar'),dots=grid.querySelectorAll('.now70Dot'),marked=grid.querySelectorAll('.now70Course');
+                  // Repeated post-render passes must not reorder classes or replace identical markers.
+                  if(bars.length===1&&dots.length===1&&marked.length===1&&marked[0]===cell&&bars[0].parentNode===cell&&dots[0].parentNode===cell){
+                    if(bars[0].style.top!==top)bars[0].style.setProperty('top',top,'important');
+                    if(dots[0].style.top!==top)dots[0].style.setProperty('top',top,'important');
+                    return;
+                  }
+                  removeLegacyNow(grid);
                   cell.classList.add('now70Course');const bar=document.createElement('span');bar.className='now70Bar';bar.style.setProperty('top',top,'important');cell.appendChild(bar);
                   const dot=document.createElement('span');dot.className='now70Dot';dot.style.setProperty('top',top,'important');cell.appendChild(dot);
                 }

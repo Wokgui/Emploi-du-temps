@@ -11,6 +11,7 @@ java -cp smoke-browser/classes com.wokgui.schedulewidget.WidgetAutoLayoutSizingT
 java -cp smoke-browser/classes com.wokgui.schedulewidget.WidgetHeightSizingTest
 java -cp smoke-browser/classes com.wokgui.schedulewidget.WidgetBreakSequenceTest
 
+EDT_UI_CHUNKS=smoke-browser/chunks timeout 90s node android-widget/ci/browser/verify_pronote_782.cjs
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 180s node android-widget/ci/browser/verify.cjs
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 90s node android-widget/ci/browser/verify_feedback_672.cjs
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 120s node android-widget/ci/browser/verify_feedback_678.cjs
@@ -30,4 +31,3 @@ EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/ve
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/verify_ui_778.cjs
 EDT_UI_CHUNKS=smoke-browser/chunks timeout 30s node android-widget/ci/browser/verify_ui_779.cjs
 
-EDT_UI_CHUNKS=smoke-browser/chunks timeout 90s node android-widget/ci/browser/verify_pronote_782.cjs
