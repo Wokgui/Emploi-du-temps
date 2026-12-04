@@ -38,32 +38,37 @@ final class PronoteUi {
                   if(!selected())return old.apply(this,arguments);
                   const letter=kind==='today'?currentWeek:(window.edtWeekLetterForDate757&&window.edtViewedMonday757?window.edtWeekLetterForDate757(window.edtViewedMonday757()):activeWeek);
                   const prior=weeks[letter],priorState=state;
-                  try{weeks[letter]=window.pronoteDisplayWeek782(letter,kind);return old.apply(this,arguments)}
+                  try{weeks[letter]=window.pronoteDisplayWeek782(letter,kind);const result=old.apply(this,arguments);bindCourses(kind,weeks[letter]);return result}
                   finally{weeks[letter]=prior;state=priorState}
                 };
                 wrapped.__pronote782=true;window[name]=wrapped;
                 if(name==='renderWeek')renderWeek=wrapped;else renderToday=wrapped;
               }
               function install(){wrap('renderWeek','week');wrap('renderToday','today');ensure()}
-              document.addEventListener('click',function(e){
-                if(!selected()||!e.target.closest)return;
-                var cell=e.target.closest('#weekGrid .wc,#todayList .todayCourse:not(.gap):not(.lunch)');
-                if(cell){
-                  e.preventDefault();e.stopImmediatePropagation();
-                  var label=cell.querySelector('.cellLabel,.label'),room=cell.querySelector('.cellRoom,.room');
-                  if(!label||cell.matches('.gapCell,.lunchCell,.emptyCell'))return;
-                  var modal=document.getElementById('modal');
-                  if(!modal)return;
-                  var dialog=document.createElement('div');dialog.className='modal show';dialog.style.zIndex='100';
-                  var sheet=document.createElement('div');sheet.className='sheet';
-                  var heading=document.createElement('h3');heading.textContent='Cours PRONOTE';sheet.appendChild(heading);
-                  function field(title,value){var box=document.createElement('div');box.className='field';var caption=document.createElement('label');caption.textContent=title;var input=document.createElement('input');input.value=value;input.readOnly=true;box.appendChild(caption);box.appendChild(input);sheet.appendChild(box)}
-                  field('Cours',label.textContent.trim());field('Salle',room?room.textContent.trim().replace(/^salle +/i,'').split(' · ')[0]:'');
-                  var save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='Fermer';save.style.cssText='display:block;margin:10px auto 0';save.onclick=function(){dialog.remove()};sheet.appendChild(save);dialog.appendChild(sheet);document.body.appendChild(dialog);
+              function bindCourses(kind,data){
+                const root=document.getElementById(kind==='today'?'todayList':'weekGrid');if(!root)return;
+                const courses=kind==='today'?(data[new Date().getDay()+1]?.courses||[]):Object.values(data).flatMap(d=>d.courses||[]);
+                const cells=root.querySelectorAll(kind==='today'?'.todayCourse:not(.gap):not(.lunch)':'.wc.has');
+                for(const cell of cells){
+                  const normalized=v=>String(v||'').trim().toLowerCase();
+                  const content=normalized(cell.textContent);
+                  const matches=courses.filter(c=>c.label&&content.includes(normalized(c.label)));
+                  const c=matches.find(c=>c.room&&content.includes(normalized(c.room)))||matches[0];
+                  if(!c)continue;
+                  if(c.badge==='Annulé'){cell.style.background='#eef0f3';cell.style.color='#64748b';const tag=document.createElement('span');tag.textContent='Annulé';tag.style.cssText='display:block;font-size:.65rem;color:#9b3434;font-weight:700';cell.appendChild(tag);const label=cell.querySelector('.cellLabel,.label');if(label)label.style.textDecoration='line-through';}
+                  cell.addEventListener('click',function(e){e.preventDefault();e.stopImmediatePropagation();showDetails(c)},true);
                 }
-              },true);
+              }
+              function showDetails(c){
+                var dialog=document.createElement('div');dialog.className='modal show';dialog.style.zIndex='100';
+                var sheet=document.createElement('div');sheet.className='sheet';
+                var heading=document.createElement('h3');heading.textContent=c.badge==='Annulé'?'Cours annulé':'Cours PRONOTE';sheet.appendChild(heading);
+                function field(title,value){var box=document.createElement('div');box.className='field';var caption=document.createElement('label');caption.textContent=title;var input=document.createElement('input');input.value=value||'';input.readOnly=true;box.appendChild(caption);box.appendChild(input);sheet.appendChild(box)}
+                field('Cours',c.label);field('Salle',c.room);field('Horaires',c.start+' – '+c.end);
+                var save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='Fermer';save.style.cssText='display:block;margin:10px auto 0';save.onclick=function(){dialog.remove()};sheet.appendChild(save);dialog.appendChild(sheet);document.body.appendChild(dialog);
+              }
               window.refreshPronoteDisplay=function(){install();if(typeof mode!=='undefined'){if(mode==='week')renderWeek();else if(mode==='today')renderToday()}ensure()};
-              var css=document.createElement('style');css.textContent='#courseForm .sheetActions{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}#courseForm .rightActions{display:contents}#courseForm #cancelEdit{grid-column:3;grid-row:1;justify-self:end}#courseForm button[type=submit]{grid-column:2;grid-row:1;justify-self:center}#courseForm #deleteCourse{grid-column:1;grid-row:1;justify-self:start}';document.head.appendChild(css);
+              var css=document.createElement('style');css.textContent='#courseForm .saveLastLine{display:flex;justify-content:center;margin-top:7px}';document.head.appendChild(css);var form=document.getElementById('courseForm');if(form){var save=form.querySelector('button[type=submit]');if(save){var line=document.createElement('div');line.className='saveLastLine';line.appendChild(save);form.appendChild(line)}}
               install();if(selected())window.refreshPronoteDisplay();
             })();
             """;
