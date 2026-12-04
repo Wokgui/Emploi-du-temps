@@ -54,6 +54,7 @@ final class ChunkedUiScripts {
         add(out, Feedback769Ui.script());
         add(out, Feedback774Ui.script());
         add(out, Feedback775Ui.script());
+        add(out, PronoteUi.script());
         if (BuildConfig.DEBUG) add(out, HeavyPanelPerformanceUi648.script());
         add(out, UiRuntimeBundle.idleImportScript());
         return out.toArray(new String[0]);

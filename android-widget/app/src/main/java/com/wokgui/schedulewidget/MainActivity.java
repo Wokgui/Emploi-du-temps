@@ -57,6 +57,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pronoteReceiver = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, Intent i) { refreshScheduleAndUi(); }
+        };
+        android.content.IntentFilter filter = new android.content.IntentFilter(PronoteSync.CHANGED);
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(pronoteReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(pronoteReceiver, filter);
         forceWeekOpening = isWidgetWeekIntent(getIntent());
         clearLegacySyncData();
         ScheduleStore.ensureInitialized(this);
@@ -124,6 +130,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        PronoteSync.schedule(this);
+        PronoteSync.refreshSoon(this);
         ScheduleWidgetProvider.refreshAll(this);
         showResumeSnapshot();
         if (skipNextResumeRefresh) {
@@ -140,8 +148,11 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    private android.content.BroadcastReceiver pronoteReceiver;
+
     @Override
     protected void onDestroy() {
+        if (pronoteReceiver != null) unregisterReceiver(pronoteReceiver);
         textRecognizer.close();
         if (resumeSnapshotView != null) resumeSnapshotView.setImageDrawable(null);
         if (resumeSnapshot != null && !resumeSnapshot.isRecycled()) resumeSnapshot.recycle();
@@ -659,6 +670,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void setCurrentWeek(String letter) { ScheduleStore.setCurrentWeekLetter(MainActivity.this, letter); }
 
+        @JavascriptInterface public void configurePronote() { runOnUiThread(() -> PronoteSync.showDialog(MainActivity.this, MainActivity.this::refreshScheduleAndUi)); }
         @JavascriptInterface public String loadEffectiveCourses(String yyyyMmDd) {
             JSONObject root = new JSONObject();
             JSONArray arr = new JSONArray();
@@ -666,7 +678,7 @@ public class MainActivity extends Activity {
                 java.util.Calendar date = java.util.Calendar.getInstance();
                 java.util.Date parsed = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(yyyyMmDd == null ? "" : yyyyMmDd);
                 if (parsed != null) date.setTime(parsed);
-                root.put("dayOff", AdvancedSettingsStore.isDayOff(MainActivity.this, date));
+                root.put("dayOff", !PronoteSync.selected(MainActivity.this) && AdvancedSettingsStore.isDayOff(MainActivity.this, date));
                 for (ScheduleData.Course c : ScheduleStore.getCourses(MainActivity.this, date)) {
                     JSONObject o = new JSONObject();
                     o.put("start", c.start); o.put("end", c.end); o.put("label", c.label); o.put("room", c.room); o.put("slot", c.slot); o.put("uncertain", c.uncertain); o.put("color", c.color);
@@ -679,7 +691,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String listProfiles() { return ProfileStore.listJson(MainActivity.this); }
         @JavascriptInterface public String createProfile(String name, boolean duplicateCurrent) { return ProfileStore.create(MainActivity.this, name, duplicateCurrent); }
-        @JavascriptInterface public String activateProfile(String id) { return ProfileStore.activate(MainActivity.this, id); }
+        @JavascriptInterface public String activateProfile(String id) { String result = ProfileStore.activate(MainActivity.this, id); PronoteSync.schedule(MainActivity.this); PronoteSync.refreshSoon(MainActivity.this); return result; }
         @JavascriptInterface public void renameProfile(String id, String name) { ProfileStore.rename(MainActivity.this, id, name); }
         @JavascriptInterface public String deleteProfile(String id) { return ProfileStore.delete(MainActivity.this, id); }
 

@@ -172,7 +172,7 @@ final class ProfileStore {
         } catch (Exception ignored) {}
     }
 
-    private static String currentId(Context context) {
+    static String currentId(Context context) {
         return prefs(context).getString(CURRENT, MAIN);
     }
 

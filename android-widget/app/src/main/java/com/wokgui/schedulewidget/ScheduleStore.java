@@ -221,6 +221,8 @@ final class ScheduleStore {
     }
 
     static List<ScheduleData.Course> getCourses(Context context, Calendar date) {
+        List<ScheduleData.Course> synced = PronoteSync.courses(context, date);
+        if (synced != null) return synced;
         if (!isDayEnabled(context, date.get(Calendar.DAY_OF_WEEK))) return new ArrayList<>();
         if (AdvancedSettingsStore.isDayOff(context, date)) return new ArrayList<>();
         List<ScheduleData.Course> base = getStoredCourses(context, date.get(Calendar.DAY_OF_WEEK), getWeekLetter(context, date));
