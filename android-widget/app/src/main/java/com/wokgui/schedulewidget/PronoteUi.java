@@ -26,7 +26,7 @@ final class PronoteUi {
                   box=document.createElement('div');box.id='pronoteSettings781';box.className='settingBox';
                   var title=document.createElement('div');title.className='settingTitle';title.textContent='Source de l’emploi du temps';
                   var button=document.createElement('button');button.type='button';button.className='settingsAction';button.textContent='Saisie manuelle / PRONOTE';
-                  button.style.cssText='display:block;margin:8px auto;width:95%';button.onclick=function(){if(window.AndroidSchedule&&AndroidSchedule.configurePronote)AndroidSchedule.configurePronote()};
+                  button.style.cssText='display:block;margin:8px auto;width:95%;font-size:.78rem;font-weight:600;padding:8px 10px';button.onclick=function(){if(window.AndroidSchedule&&AndroidSchedule.configurePronote)AndroidSchedule.configurePronote()};
                   var info=document.createElement('div');info.id='pronoteStatus782';info.style.cssText='font-size:.72rem;text-align:center;overflow-wrap:anywhere';
                   box.appendChild(title);box.appendChild(button);box.appendChild(info);sheet.insertBefore(box,sheet.querySelector('.settingsActions')||null);
                 }
@@ -52,6 +52,7 @@ final class PronoteUi {
                 }
               },true);
               window.refreshPronoteDisplay=function(){install();if(typeof mode!=='undefined'){if(mode==='week')renderWeek();else if(mode==='today')renderToday()}ensure()};
+              var css=document.createElement('style');css.textContent='#courseForm .sheetActions{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}#courseForm .rightActions{display:contents}#courseForm #cancelEdit{grid-column:3;grid-row:1;justify-self:end}#courseForm button[type=submit]{grid-column:2;grid-row:1;justify-self:center}#courseForm #deleteCourse{grid-column:1;grid-row:1;justify-self:start}';document.head.appendChild(css);
               install();if(selected())window.refreshPronoteDisplay();
             })();
             """;
