@@ -43,7 +43,7 @@ final class PronoteCalendar {
                 ZonedDateTime a=time(start),b;LocalDate date=a.toLocalDate();
                 if(first==null||date.isBefore(first))first=date;if(last==null||date.isAfter(last))last=date;
                 String id=value(e,"UID");if(id.isEmpty())throw new IllegalArgumentException("UID manquant");
-                if("CANCELLED".equalsIgnoreCase(value(e,"STATUS"))){cancelled.add(id);e=null;continue;}
+                boolean isCancelled="CANCELLED".equalsIgnoreCase(value(e,"STATUS"));if(isCancelled)cancelled.add(id);
                 if(end!=null)b=time(end);else if(e.containsKey("DURATION"))b=a.plus(Duration.parse(e.get("DURATION").value));else throw new IllegalArgumentException("Fin manquante");
                 if(!b.isAfter(a)||!date.equals(b.toLocalDate()))throw new IllegalArgumentException("Créneau non pris en charge");
                 String label=value(e,"SUMMARY"),room=value(e,"LOCATION"),desc=value(e,"DESCRIPTION");
@@ -55,13 +55,13 @@ final class PronoteCalendar {
                 }
                 if(label.isEmpty())throw new IllegalArgumentException("Intitulé manquant");
                 JSONObject item=new JSONObject().put("date",date.toString()).put("start",HHMM.format(a)).put("end",HHMM.format(b)).put("label",label).put("room",room);
-                if(unique.containsKey(id)&&!unique.get(id).toString().equals(item.toString()))throw new IllegalArgumentException("UID ambigu");
+                if(unique.containsKey(id)&&!cancelled.contains(id)&&!unique.get(id).toString().equals(item.toString()))throw new IllegalArgumentException("UID ambigu");
                 unique.put(id,item);e=null;continue;
             }
             if(e!=null){int colon=line.indexOf(':');if(colon<1)continue;String h=line.substring(0,colon);e.put(h.split(";",2)[0].toUpperCase(Locale.ROOT),new Property(h,line.substring(colon+1)));}
         }
         if(!calendar||!closed||e!=null||first==null||last==null)throw new IllegalArgumentException("Flux vide ou incomplet");
-        for(Map.Entry<String,JSONObject> entry:unique.entrySet()){if(cancelled.contains(entry.getKey()))continue;JSONObject item=entry.getValue();byDate.computeIfAbsent(item.getString("date"),k->new ArrayList<>()).add(item);}
+        for(Map.Entry<String,JSONObject> entry:unique.entrySet()){JSONObject item=entry.getValue();if(cancelled.contains(entry.getKey()))item.put("cancelled",true);byDate.computeIfAbsent(item.getString("date"),k->new ArrayList<>()).add(item);}
         JSONObject days=new JSONObject();
         for(Map.Entry<String,List<JSONObject>> entry:byDate.entrySet()){entry.getValue().sort(Comparator.comparing(o->o.optString("start")+"|"+o.optString("end")+"|"+o.optString("label")+"|"+o.optString("room")));days.put(entry.getKey(),new JSONArray(entry.getValue()));}
         return new JSONObject().put("first",first.toString()).put("last",last.toString()).put("days",days);
