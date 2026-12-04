@@ -1,0 +1,50 @@
+package com.wokgui.schedulewidget;
+import org.json.*;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class PronoteCalendarTest {
+    private static String calendar(String... events) {
+        return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"+String.join("",events)+"END:VCALENDAR\r\n";
+    }
+    private static String event(String uid,String start,String end,String fields) {
+        return "BEGIN:VEVENT\r\nUID:"+uid+"\r\nDTSTART:"+start+"\r\nDTEND:"+end+"\r\n"+fields+"END:VEVENT\r\n";
+    }
+    private static JSONObject first(JSONObject data,String day) throws Exception {
+        return data.getJSONObject("days").getJSONArray(day).getJSONObject(0);
+    }
+    @Test public void utcAndParisTimeWithClassAndRoom() throws Exception {
+        JSONObject data=PronoteCalendar.parse(calendar(event("a","20261204T070000Z","20261204T080000Z",
+            "SUMMARY:Allemand\r\nDESCRIPTION:Classe(s): 4G1 ALL\\nSalle(s): 217\r\n")));
+        JSONObject row=first(data,"2026-12-04");
+        assertEquals("08:00",row.getString("start")); assertEquals("09:00",row.getString("end"));
+        assertEquals("4G1 ALL",row.getString("label")); assertEquals("217",row.getString("room"));
+    }
+    @Test public void summerTimezoneAndFoldedLine() throws Exception {
+        JSONObject data=PronoteCalendar.parse(calendar(event("a","20260615T060000Z","20260615T070000Z",
+            "SUMMARY:4G1 ALL · 4G2\r\n  ALL\r\nLOCATION:216\r\n")));
+        JSONObject row=first(data,"2026-06-15");
+        assertEquals("08:00",row.getString("start")); assertEquals("4G1 ALL · 4G2 ALL",row.getString("label"));
+        assertEquals("216",row.getString("room"));
+    }
+    @Test public void cancelledCourseIsNotDisplayed() throws Exception {
+        JSONObject data=PronoteCalendar.parse(calendar(
+            event("a","20261204T080000","20261204T090000","SUMMARY:Allemand\r\nSTATUS:CANCELLED\r\n"),
+            event("b","20261204T090000","20261204T100000","SUMMARY:Conseil\r\n")));
+        JSONArray rows=data.getJSONObject("days").getJSONArray("2026-12-04");
+        assertEquals(1,rows.length());assertEquals("Conseil",rows.getJSONObject(0).getString("label"));
+    }
+    @Test public void updatedRoomAndTimeReplaceSnapshot() throws Exception {
+        JSONObject before=PronoteCalendar.parse(calendar(event("a","20261204T080000","20261204T090000","SUMMARY:4G1 ALL\r\nLOCATION:217\r\n")));
+        JSONObject after=PronoteCalendar.parse(calendar(event("a","20261204T100000","20261204T110000","SUMMARY:4G1 ALL\r\nLOCATION:218\r\n")));
+        assertNotEquals(before.toString(),after.toString());
+        assertEquals("218",first(after,"2026-12-04").getString("room"));
+        assertEquals("10:00",first(after,"2026-12-04").getString("start"));
+    }
+    @Test(expected=IllegalArgumentException.class) public void emptyFeedRejected() throws Exception {
+        PronoteCalendar.parse(calendar());
+    }
+    @Test(expected=IllegalArgumentException.class) public void recurrenceRejectedInsteadOfSilentlyDropping() throws Exception {
+        PronoteCalendar.parse(calendar(event("a","20261204T080000","20261204T090000","SUMMARY:Allemand\r\nRRULE:FREQ=WEEKLY\r\n")));
+    }
+}
