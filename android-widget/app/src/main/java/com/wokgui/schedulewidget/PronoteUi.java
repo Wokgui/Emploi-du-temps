@@ -51,7 +51,7 @@ final class PronoteUi {
                   e.preventDefault();e.stopImmediatePropagation();
                 }
               },true);
-              window.refreshPronoteDisplay=function(){install();if(selected()&&typeof mode!=='undefined'){if(mode==='week')renderWeek();else if(mode==='today')renderToday()}ensure()};
+              window.refreshPronoteDisplay=function(){install();if(typeof mode!=='undefined'){if(mode==='week')renderWeek();else if(mode==='today')renderToday()}ensure()};
               install();if(selected())window.refreshPronoteDisplay();
             })();
             """;
