@@ -27,12 +27,12 @@ public class PronoteCalendarTest {
         assertEquals("08:00",row.getString("start")); assertEquals("4G1 ALL · 4G2 ALL",row.getString("label"));
         assertEquals("216",row.getString("room"));
     }
-    @Test public void cancelledCourseIsNotDisplayed() throws Exception {
+    @Test public void cancelledCourseIsPreservedAndFlagged() throws Exception {
         JSONObject data=PronoteCalendar.parse(calendar(
             event("a","20261204T080000","20261204T090000","SUMMARY:Allemand\r\nSTATUS:CANCELLED\r\n"),
             event("b","20261204T090000","20261204T100000","SUMMARY:Conseil\r\n")));
         JSONArray rows=data.getJSONObject("days").getJSONArray("2026-12-04");
-        assertEquals(1,rows.length());assertEquals("Conseil",rows.getJSONObject(0).getString("label"));
+        assertEquals(2,rows.length());JSONObject cancelled=rows.getJSONObject(0);assertEquals("Allemand",cancelled.getString("label"));assertEquals("08:00",cancelled.getString("start"));assertEquals("09:00",cancelled.getString("end"));assertTrue(cancelled.getBoolean("cancelled"));assertEquals("Conseil",rows.getJSONObject(1).getString("label"));assertFalse(rows.getJSONObject(1).optBoolean("cancelled"));
     }
     @Test public void updatedRoomAndTimeReplaceSnapshot() throws Exception {
         JSONObject before=PronoteCalendar.parse(calendar(event("a","20261204T080000","20261204T090000","SUMMARY:4G1 ALL\r\nLOCATION:217\r\n")));
