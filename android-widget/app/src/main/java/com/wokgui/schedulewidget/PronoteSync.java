@@ -44,6 +44,7 @@ final class PronoteSync {
             String label=o.optString("label"),start=o.optString("start"),end=o.optString("end"),room=o.optString("room");
             int slot=0;String color="",badge="";
             for(ScheduleData.Course old:manual){if(old.start.equals(start)&&old.end.equals(end))slot=old.slot;if(old.label.equalsIgnoreCase(label)){color=old.color;badge=old.badge;}}
+            if(o.optBoolean("cancelled")){badge="Annulé";color="";}
             out.add(new ScheduleData.Course(start,end,label,room,slot,false,color,badge));
         }
         return out;
