@@ -47,8 +47,19 @@ final class PronoteUi {
               function install(){wrap('renderWeek','week');wrap('renderToday','today');ensure()}
               document.addEventListener('click',function(e){
                 if(!selected()||!e.target.closest)return;
-                if(e.target.closest('#weekGrid .wc,#todayList .todayCourse:not(.gap):not(.lunch)')){
+                var cell=e.target.closest('#weekGrid .wc,#todayList .todayCourse:not(.gap):not(.lunch)');
+                if(cell){
                   e.preventDefault();e.stopImmediatePropagation();
+                  var label=cell.querySelector('.cellLabel,.label'),room=cell.querySelector('.cellRoom,.room');
+                  if(!label||cell.matches('.gapCell,.lunchCell,.emptyCell'))return;
+                  var modal=document.getElementById('modal');
+                  if(!modal)return;
+                  var dialog=document.createElement('div');dialog.className='modal show';dialog.style.zIndex='100';
+                  var sheet=document.createElement('div');sheet.className='sheet';
+                  var heading=document.createElement('h3');heading.textContent='Cours PRONOTE';sheet.appendChild(heading);
+                  function field(title,value){var box=document.createElement('div');box.className='field';var caption=document.createElement('label');caption.textContent=title;var input=document.createElement('input');input.value=value;input.readOnly=true;box.appendChild(caption);box.appendChild(input);sheet.appendChild(box)}
+                  field('Cours',label.textContent.trim());field('Salle',room?room.textContent.trim().replace(/^salle +/i,'').split(' · ')[0]:'');
+                  var save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='Fermer';save.style.cssText='display:block;margin:10px auto 0';save.onclick=function(){dialog.remove()};sheet.appendChild(save);dialog.appendChild(sheet);document.body.appendChild(dialog);
                 }
               },true);
               window.refreshPronoteDisplay=function(){install();if(typeof mode!=='undefined'){if(mode==='week')renderWeek();else if(mode==='today')renderToday()}ensure()};
