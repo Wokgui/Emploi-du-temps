@@ -92,7 +92,7 @@ final class PronoteSync {
                 JSONObject previous=current.optJSONObject("cache");
                 parsed=PronoteCalendar.markMoved(parsed,previous);
                 changed=previous==null||!previous.toString().equals(parsed.toString());
-                refreshNeeded=changed||current.has("error");
+                refreshNeeded=force||changed||current.has("error");
                 JSONObject next=new JSONObject(current.toString()).put("cache",parsed).put("last",System.currentTimeMillis()).put("lastAttempt",System.currentTimeMillis());next.remove("error");write(c,id,next);
                 notify=next.optBoolean("notify")&&PronoteCalendar.visibleScheduleChanged(previous,parsed,java.time.LocalDate.now(PronoteCalendar.PARIS));
             }
