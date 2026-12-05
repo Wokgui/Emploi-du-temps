@@ -136,6 +136,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        PronoteSync.clearChangeNotification(this);
         PronoteSync.schedule(this);
         PronoteSync.refreshSoon(this);
         ScheduleWidgetProvider.refreshAll(this);

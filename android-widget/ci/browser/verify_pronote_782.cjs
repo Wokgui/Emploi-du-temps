@@ -123,6 +123,12 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  assert.match(provider,/Class<\?>\[\] providers=\{ScheduleWidgetProvider.class,ScheduleWidgetCondensedProvider.class,ScheduleWidgetMiniProvider.class\}/);
  assert.match(provider,/manager.updateAppWidget\(widgetId,views\)[\s\S]*manager.notifyAppWidgetViewDataChanged\(widgetId,R.id.upcomingList\)/);
  assert.match(provider,/ACTION_MY_PACKAGE_REPLACED[\s\S]*PronoteSync.schedule\(context\);PronoteSync.refreshSoon\(context\)/);
+ assert.match(sync,/setTimeoutAfter\(45000L\)/);
+ assert.doesNotMatch(sync,/ic_popup_sync/);
+ assert.match(sync,/visibleScheduleChanged\(previous,parsed/);
+ assert.match(sync,/AUTO_COOLDOWN_MS=10\*60\*1000L/);
+ const job=native('PronoteJobService');assert.match(job,/jobFinished\(p, false\)/);
+ const progress=native('WidgetDayProgress');assert.match(progress,/return 1000/);
  assert.match(provider,/onDisabled\(Context context\)[\s\S]*ids.length>0[\s\S]*scheduleNextBoundary\(context\);return;[\s\S]*cancelBoundary\(context\)/);
  assert.match(store,/PronoteSync.courses\(context, date\)/);
  assert.equal((upcoming.match(/onDataSetChanged\(\) \{ reload\(\); \}/g)||[]).length,2);
@@ -138,6 +144,11 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  for(const source of [upcoming,condensed]){assert.match(source,/WidgetModeStore.displayDate\(context,widgetId,now\)/);assert.doesNotMatch(source,/add < 21/)}
  for(const file of ['widget_schedule.xml','widget_schedule_adaptive.xml']){
    const xml=fs.readFileSync(path.join(root,'app/src/main/res/layout',file),'utf8');assert.match(xml,/widgetToday[\s\S]*widgetNext/);
+   for(const id of ['widgetToday','widgetNext']){
+     const button=xml.match(new RegExp('<ImageView android:id="@\\+id/'+id+'"[^>]+/>'))?.[0]||'';
+     assert.match(button,/android:layout_width="24dp" android:layout_height="24dp"/);
+     assert.match(button,/android:padding="4dp" android:scaleType="centerInside"/);
+   }
  }
  assert.doesNotMatch(fs.readFileSync(path.join(root,'app/src/main/res/layout/activity_main.xml'),'utf8'),/android:indeterminate="true"/);
  console.log('Dated widgets, empty current day, exit dialog and startup indicator passed (widget routing source checks)');

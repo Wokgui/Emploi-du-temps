@@ -16,7 +16,8 @@ import java.util.concurrent.*;
 final class PronoteSync {
     static final String CHANGED="com.wokgui.schedulewidget.PRONOTE_CHANGED";
     static final ExecutorService EXEC=Executors.newSingleThreadExecutor();
-    private static final int PERIODIC=78101,NOW=78102;
+    private static final int PERIODIC=78101,NOW=78102,CHANGE_NOTICE=78103;
+    private static final long AUTO_COOLDOWN_MS=10*60*1000L;
     private static final Map<String,JSONObject> states=new HashMap<>();
     private static String key(Context c){return ProfileStore.currentId(c);}
     private static AtomicFile file(Context c,String key){return new AtomicFile(new File(c.getNoBackupFilesDir(),"pronote781-"+android.util.Base64.encodeToString(key.getBytes(StandardCharsets.UTF_8),android.util.Base64.URL_SAFE|android.util.Base64.NO_WRAP)+".json"));}
@@ -66,13 +67,16 @@ final class PronoteSync {
     static void refreshSoon(Context c){
         if(!selected(c))return;
         JSONObject current=read(c,key(c));
-        long elapsed=System.currentTimeMillis()-current.optLong("last",0);
-        if(elapsed>=0&&elapsed<5*60*1000L&&!current.has("error"))return;
+        if(recentAttempt(current))return;
         JobScheduler js=c.getSystemService(JobScheduler.class);if(js==null||js.getPendingJob(NOW)!=null)return;
         js.schedule(new JobInfo.Builder(NOW,new ComponentName(c,PronoteJobService.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
     }
-    static boolean sync(Context c){
-        String id=key(c);JSONObject old=read(c,id);if(!enabled(old))return true;String raw=old.optString("url");
+    private static boolean recentAttempt(JSONObject current){
+        long elapsed=System.currentTimeMillis()-Math.max(current.optLong("last",0),current.optLong("lastAttempt",0));
+        return elapsed>=0&&elapsed<AUTO_COOLDOWN_MS;
+    }
+    static boolean sync(Context c,boolean force){
+        String id=key(c);JSONObject old=read(c,id);if(!enabled(old)||(!force&&recentAttempt(old)))return true;String raw=old.optString("url");
         HttpURLConnection conn=null;
         try{
             conn=(HttpURLConnection)validate(raw).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(12000);conn.setReadTimeout(15000);conn.setRequestProperty("Accept","text/calendar");
@@ -82,19 +86,20 @@ final class PronoteSync {
             JSONObject parsed;
             try { parsed=PronoteCalendar.parse(new String(data.toByteArray(),StandardCharsets.UTF_8)); }
             catch (Exception problem) { throw new SyncProblem("Le calendrier reçu n’a pas pu être lu ("+problem.getClass().getSimpleName()+")."); }
-            boolean changed,notify;
+            boolean changed,notify,refreshNeeded;
             synchronized(PronoteSync.class){
                 JSONObject current=read(c,id);if(!enabled(current)||!raw.equals(current.optString("url"))||Thread.currentThread().isInterrupted())return true;
                 JSONObject previous=current.optJSONObject("cache");
                 parsed=PronoteCalendar.markMoved(parsed,previous);
                 changed=previous==null||!previous.toString().equals(parsed.toString());
-                JSONObject next=new JSONObject(current.toString()).put("cache",parsed).put("last",System.currentTimeMillis());next.remove("error");write(c,id,next);
-                notify=changed&&previous!=null&&next.optBoolean("notify");
+                refreshNeeded=changed||current.has("error");
+                JSONObject next=new JSONObject(current.toString()).put("cache",parsed).put("last",System.currentTimeMillis()).put("lastAttempt",System.currentTimeMillis());next.remove("error");write(c,id,next);
+                notify=next.optBoolean("notify")&&PronoteCalendar.visibleScheduleChanged(previous,parsed,java.time.LocalDate.now(PronoteCalendar.PARIS));
             }
-            if(id.equals(key(c))){if(changed&&notify)notifyChange(c);refresh(c);}
+            if(id.equals(key(c))){if(notify)notifyChange(c);if(refreshNeeded)refresh(c);}
             return true;
         }catch(Exception e){
-            synchronized(PronoteSync.class){try{JSONObject current=read(c,id);if(enabled(current)&&raw.equals(current.optString("url"))){JSONObject next=new JSONObject(current.toString());next.put("error",e instanceof SyncProblem?e.getMessage():e instanceof java.net.SocketTimeoutException?"Délai de réponse dépassé.":e instanceof IOException?"Connexion à PRONOTE impossible.":"Échec de la synchronisation.");write(c,id,next);}}catch(Exception ignored){}}
+            synchronized(PronoteSync.class){try{JSONObject current=read(c,id);if(enabled(current)&&raw.equals(current.optString("url"))){JSONObject next=new JSONObject(current.toString());next.put("lastAttempt",System.currentTimeMillis());next.put("error",e instanceof SyncProblem?e.getMessage():e instanceof java.net.SocketTimeoutException?"Délai de réponse dépassé.":e instanceof IOException?"Connexion à PRONOTE impossible.":"Échec de la synchronisation.");write(c,id,next);}}catch(Exception ignored){}}
             if(id.equals(key(c)))refresh(c);
             return false;
         }finally{if(conn!=null)conn.disconnect();}
@@ -107,12 +112,15 @@ final class PronoteSync {
         catch(RuntimeException failure){android.util.Log.w("PronoteSync","Widget refresh failed",failure);}
         finally{app.sendBroadcast(new Intent(CHANGED).setPackage(app.getPackageName()));}
     }
+    static void clearChangeNotification(Context c){
+        try{NotificationManager m=c.getSystemService(NotificationManager.class);if(m!=null)m.cancel(CHANGE_NOTICE);}catch(Exception ignored){}
+    }
     private static void notifyChange(Context c){
         try{
             if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
             NotificationManager m=c.getSystemService(NotificationManager.class);m.createNotificationChannel(new NotificationChannel("pronote781","Modifications PRONOTE",NotificationManager.IMPORTANCE_DEFAULT));
             PendingIntent pi=PendingIntent.getActivity(c,78103,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            m.notify(78103,new Notification.Builder(c,"pronote781").setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Emploi du temps modifié").setContentText("De nouvelles données sont disponibles.").setContentIntent(pi).setAutoCancel(true).build());
+            m.notify(CHANGE_NOTICE,new Notification.Builder(c,"pronote781").setSmallIcon(R.drawable.ic_pronote_change).setContentTitle("Emploi du temps modifié").setContentText("De nouvelles données sont disponibles.").setContentIntent(pi).setAutoCancel(true).setOnlyAlertOnce(true).setTimeoutAfter(45000L).build());
         }catch(Exception ignored){}
     }
     private static final class SyncProblem extends IOException {
@@ -150,13 +158,14 @@ final class PronoteSync {
                 try{
                     synchronized(PronoteSync.class){JSONObject current=read(a,id);if(value.isEmpty()||!use)value=current.optString("url");if(use)validate(value);
                         JSONObject next=value.equals(current.optString("url"))?new JSONObject(current.toString()):new JSONObject();next.put("url",value).put("selected",use).put("notify",notify.isChecked());write(a,id,next);}
+                    if(!use||!notify.isChecked())clearChangeNotification(a);
                     schedule(a);
                     if(!use){refresh(a);dialog.dismiss();onChanged.run();return;}
                     if(notify.isChecked()&&Build.VERSION.SDK_INT>=33&&a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},781);
                     status.setText("Synchronisation en cours…");save.setEnabled(false);manual.setEnabled(false);pronote.setEnabled(false);url.setEnabled(false);url.setText("");
                     Context app=a.getApplicationContext();
                     EXEC.execute(()->{
-                        boolean ok=sync(app);
+                        boolean ok=sync(app,true);
                         a.runOnUiThread(()->{
                             if(a.isFinishing()||a.isDestroyed())return;
                             if(dialog.isShowing()){

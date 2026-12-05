@@ -65,6 +65,24 @@ final class PronoteCalendar {
         }
         return next;
     }
+    // Compare only actual visible lessons, without UID/order noise or expired lessons disappearing.
+    static boolean visibleScheduleChanged(JSONObject previous,JSONObject next,LocalDate from)throws JSONException {
+        return previous!=null&&!visibleLessons(previous,from).equals(visibleLessons(next,from));
+    }
+    private static List<String> visibleLessons(JSONObject data,LocalDate from)throws JSONException {
+        List<String> result=new ArrayList<>();
+        JSONObject days=data.optJSONObject("days");if(days==null)return result;
+        for(Iterator<String> it=days.keys();it.hasNext();){
+            String day=it.next();if(day.compareTo(from.toString())<0)continue;
+            JSONArray rows=days.optJSONArray(day);if(rows==null)continue;
+            for(int i=0;i<rows.length();i++){
+                JSONObject c=rows.optJSONObject(i);if(c==null)continue;
+                result.add(new JSONArray().put(day).put(c.optString("start")).put(c.optString("end"))
+                    .put(c.optString("label")).put(c.optString("room")).put(c.optBoolean("cancelled")).put(c.optBoolean("moved")).toString());
+            }
+        }
+        Collections.sort(result);return result;
+    }
     static JSONObject parse(String raw)throws Exception{
         String[] lines=raw.replace("\r\n","\n").replace('\r','\n').replaceAll("\n[ \\t]","").split("\n");
         boolean calendar=false,closed=false;Map<String,Property> e=null;

@@ -37,7 +37,7 @@ const attrs = xml => Object.fromEntries([...xml.matchAll(/(?:android:)?([A-Za-z_
   assert.ok(schedule.indexOf('android:id="@+id/widgetTopBar"') < schedule.indexOf('android:id="@+id/widgetBody"'));
   assert.ok(schedule.indexOf('android:id="@+id/widgetBottomBar"') > schedule.indexOf('android:id="@+id/widgetBody"'));
   for (const id of ['dayColorTop', 'dayColorBottom']) assert.match(schedule, new RegExp('@\\+id/' + id));
-  assert.match(provider, /int dayProgressValue=WidgetModeStore\.dayOffset\(context,widgetId,now\)==0\?dayProgress\(context\):0/);
+  assert.match(provider, /int dayProgressValue=WidgetDayProgress\.value\(ScheduleStore\.getCourses\(context,date\),WidgetModeStore\.dayOffset\(context,widgetId,now\)==0,dayProgress\(context\)\)/);
   assert.match(provider, /configureEdgeBar\(views,R\.id\.widgetTopBar,R\.id\.dayProgressTop,R\.id\.dayColorTop/);
   assert.match(provider, /configureEdgeBar\(views,R\.id\.widgetBottomBar,R\.id\.dayProgress,R\.id\.dayColorBottom/);
   assert.match(provider, /hidden="none"\.equals\(mode\),solid="color"\.equals\(mode\)/);

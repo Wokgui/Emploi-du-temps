@@ -37,7 +37,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             return;
         }
         boolean restarting=Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
-        if(restarting){PronoteSync.schedule(context);PronoteSync.refreshSoon(context);}
+        if(restarting){PronoteSync.clearChangeNotification(context);PronoteSync.schedule(context);PronoteSync.refreshSoon(context);}
         if(restarting||ACTION_REFRESH.equals(action)||ACTION_BOUNDARY.equals(action)||ACTION_TOGGLE_MODE.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_DATE_CHANGED.equals(action)){
             refreshAfterScheduleChange(context);
         }
@@ -84,7 +84,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         views.setInt(R.id.widgetRoot,"setBackgroundColor",surface);views.setInt(R.id.widgetBody,"setBackgroundColor",surface);views.setInt(R.id.emptyUpcoming,"setBackgroundColor",surface);
         views.setTextColor(R.id.emptyUpcoming,0xFF64748B);
         views.setTextViewText(R.id.emptyUpcoming,UiSettingsStore.t(context,"noCourse"));
-        int dayProgressValue=WidgetModeStore.dayOffset(context,widgetId,now)==0?dayProgress(context):0;
+        int dayProgressValue=WidgetDayProgress.value(ScheduleStore.getCourses(context,date),WidgetModeStore.dayOffset(context,widgetId,now)==0,dayProgress(context));
         configureEdgeBar(views,R.id.widgetTopBar,R.id.dayProgressTop,R.id.dayColorTop,
                 AdvancedSettingsStore.widgetTopBarMode(context),AdvancedSettingsStore.widgetTopBarColor(context),dayProgressValue);
         configureEdgeBar(views,R.id.widgetBottomBar,R.id.dayProgress,R.id.dayColorBottom,

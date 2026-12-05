@@ -67,6 +67,26 @@ public class PronoteCalendarTest {
         PronoteCalendar.markMoved(unchanged,next);
         assertTrue(first(unchanged,"2026-12-05").getBoolean("moved"));
     }
+    @Test public void noticesIgnoreUidNoisePastEventsAndOrderButDetectRealChanges() throws Exception {
+        java.time.LocalDate today=java.time.LocalDate.of(2026,12,5);
+        JSONObject before=PronoteCalendar.parse(calendar(
+            event("past","20261204T080000","20261204T090000","SUMMARY:Allemand\r\n"),
+            event("a","20261205T080000","20261205T090000","SUMMARY:Allemand\r\nLOCATION:217\r\n"),
+            event("b","20261205T100000","20261205T110000","SUMMARY:Allemand\r\nLOCATION:218\r\n")));
+        JSONObject unchanged=PronoteCalendar.parse(calendar(
+            event("newB","20261205T100000","20261205T110000","SUMMARY:Allemand\r\nLOCATION:218\r\n"),
+            event("newA","20261205T080000","20261205T090000","SUMMARY:Allemand\r\nLOCATION:217\r\n")));
+        assertFalse(PronoteCalendar.visibleScheduleChanged(before,unchanged,today));
+        assertFalse(PronoteCalendar.visibleScheduleChanged(null,unchanged,today));
+        JSONObject change=PronoteCalendar.parse(calendar(
+            event("a","20261205T080000","20261205T090000","SUMMARY:Allemand\r\nLOCATION:219\r\n"),
+            event("b","20261205T100000","20261205T110000","SUMMARY:Allemand\r\nLOCATION:218\r\n")));
+        assertTrue(PronoteCalendar.visibleScheduleChanged(before,change,today));
+        JSONObject cancelled=PronoteCalendar.parse(calendar(
+            event("a","20261205T080000","20261205T090000","SUMMARY:Allemand\r\nLOCATION:217\r\nSTATUS:CANCELLED\r\n"),
+            event("b","20261205T100000","20261205T110000","SUMMARY:Allemand\r\nLOCATION:218\r\n")));
+        assertTrue(PronoteCalendar.visibleScheduleChanged(before,cancelled,today));
+    }
     @Test(expected=IllegalArgumentException.class) public void emptyFeedRejected() throws Exception {
         PronoteCalendar.parse(calendar());
     }
