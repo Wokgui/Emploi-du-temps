@@ -59,9 +59,9 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  const cancel=exit.getByRole('button',{name:'Annuler'}),confirm=exit.getByRole('button',{name:'Confirmer'});
  const cb=await cancel.boundingBox(),fb=await confirm.boundingBox();
  assert.ok(Math.abs(cb.width-fb.width)<2 && Math.abs(cb.height-fb.height)<2 && cb.x<fb.x);
- await cancel.click();assert.equal(await exit.count(),0);
+ await cancel.click();await exit.waitFor({state:'detached'});
  await page.evaluate(()=>window.showExitConfirmation782());await confirm.click();
- assert.equal(await page.evaluate(()=>window.__exitConfirmed),1);
+ await page.waitForFunction(()=>window.__exitConfirmed===1);
  await page.evaluate(()=>document.getElementById('exitConfirmation782').remove());
  await page.locator('#weekNext757').click();
  await page.waitForFunction(before=>{const now=[...document.querySelectorAll('#weekGrid .cellLabel')].map(x=>x.textContent);return now.some(x=>x.includes('PRONOTE')&&!before.includes(x))},first);
@@ -70,7 +70,9 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await page.locator('#todayList .todayCourse.pronoteMoved782').tap();
  assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P98');
  await page.locator('#pronoteDetails782 button').click();
+ const todayBefore=await page.evaluate(()=>window.edtViewedDate757().getTime());
  await page.locator('#todayNext757').click();
+ await page.waitForFunction(before=>window.edtViewedDate757().getTime()!==before,todayBefore);
  await page.locator('#todayList .todayCourse.pronoteCancelled782').tap();
  assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P99');
  assert.equal(await page.locator('#pronoteCourse782').inputValue(),await page.evaluate(()=>{const d=window.edtViewedDate757();return 'PRONOTE '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}));
@@ -80,6 +82,7 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await page.evaluate(()=>{window.__pronoteSelected=false;window.setModeFromAndroid('week');window.refreshPronoteDisplay()});
  await page.waitForFunction(()=>!document.querySelector('#weekGrid')?.textContent.includes('PRONOTE'));
  await page.evaluate(()=>{window.setModeFromAndroid('edit');window.openEditor(null)});
+ await page.waitForFunction(()=>document.getElementById('modal').getAttribute('data-edt-open')==='true'||document.getElementById('modal').classList.contains('show'));
  const form=page.locator('#courseForm');
  const saveBox=await form.locator('button[type=submit]').boundingBox(),cancelBox=await form.locator('#cancelEdit').boundingBox();
  assert.ok(saveBox && cancelBox && Math.abs(saveBox.width-cancelBox.width)<2 && Math.abs(saveBox.height-cancelBox.height)<2 && Math.abs(saveBox.x-cancelBox.x)<2 && saveBox.y>cancelBox.y);

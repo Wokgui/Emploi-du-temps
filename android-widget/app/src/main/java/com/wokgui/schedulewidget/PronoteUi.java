@@ -71,7 +71,7 @@ final class PronoteUi {
                 dialog.appendChild(sheet);document.body.appendChild(dialog);return {dialog,sheet};
               }
               function button(label,primary,action){
-                const b=document.createElement('button');b.type='button';b.className='btn'+(primary?' primary':'');b.textContent=label;b.onclick=action;return b;
+                const b=document.createElement('button');b.type='button';b.className='btn'+(primary?' primary':'');b.textContent=label;b.addEventListener('click',action);return b;
               }
               function showDetails(c){
                 const m=modal('pronoteDetails782',tr('Cours PRONOTE','PRONOTE class','PRONOTE-Unterricht'));if(!m)return;
