@@ -20,13 +20,34 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     static final String ACTION_BOUNDARY = "com.wokgui.schedulewidget.BOUNDARY";
     static final String ACTION_TOGGLE_MODE = "com.wokgui.schedulewidget.TOGGLE_MODE";
 
-    @Override public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) { ScheduleStore.ensureInitialized(context); int expected=WidgetLayoutStore.formatForProviderClass(getClass()); for (int id : appWidgetIds) { WidgetLayoutStore.set(context,id,expected); updateWidget(context, manager, id); } scheduleNextBoundary(context); ReminderScheduler.reschedule(context); }
-    @Override public void onReceive(Context context, Intent intent) { super.onReceive(context, intent); String action=intent==null?null:intent.getAction(); if(ACTION_REFRESH.equals(action)||ACTION_BOUNDARY.equals(action)||ACTION_TOGGLE_MODE.equals(action)||Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_DATE_CHANGED.equals(action)){updateAll(context);scheduleNextBoundary(context);ReminderScheduler.reschedule(context);} }
+    @Override public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) { ScheduleStore.ensureInitialized(context); PronoteSync.schedule(context); int expected=WidgetLayoutStore.formatForProviderClass(getClass()); for (int id : appWidgetIds) { WidgetLayoutStore.set(context,id,expected); updateWidget(context, manager, id); } scheduleNextBoundary(context); ReminderScheduler.reschedule(context); }
+    @Override public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        String action=intent==null?null:intent.getAction();
+        boolean restarting=Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
+        if(restarting){PronoteSync.schedule(context);PronoteSync.refreshSoon(context);}
+        if(restarting||ACTION_REFRESH.equals(action)||ACTION_BOUNDARY.equals(action)||ACTION_TOGGLE_MODE.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_DATE_CHANGED.equals(action)){
+            refreshAfterScheduleChange(context);
+        }
+    }
     @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int appWidgetId, android.os.Bundle newOptions) { updateWidget(context,manager,appWidgetId); }
     @Override public void onDeleted(Context context,int[] appWidgetIds){for(int id:appWidgetIds)WidgetModeStore.clear(context,id);}
-    @Override public void onEnabled(Context context){ScheduleStore.ensureInitialized(context);updateAll(context);scheduleNextBoundary(context);ReminderScheduler.reschedule(context);}
-    @Override public void onDisabled(Context context){cancelBoundary(context);}
+    @Override public void onEnabled(Context context){ScheduleStore.ensureInitialized(context);PronoteSync.schedule(context);PronoteSync.refreshSoon(context);refreshAfterScheduleChange(context);}
+    @Override public void onDisabled(Context context){
+        // All formats share one alarm. Removing one format must not stop the others.
+        AppWidgetManager manager=AppWidgetManager.getInstance(context);
+        for(Class<?> provider:new Class<?>[]{ScheduleWidgetProvider.class,ScheduleWidgetCondensedProvider.class,ScheduleWidgetMiniProvider.class}){
+            int[] ids=manager.getAppWidgetIds(new ComponentName(context,provider));
+            if(ids!=null&&ids.length>0){scheduleNextBoundary(context);return;}
+        }
+        cancelBoundary(context);
+    }
     static void refreshAll(Context context){updateAll(context);}
+
+    /** Refresh adaptive rows and collection adapters and recompute changed course boundaries. */
+    static void refreshAfterScheduleChange(Context context){
+        try{updateAll(context);}finally{scheduleNextBoundary(context);ReminderScheduler.reschedule(context);}
+    }
 
     private static void updateAll(Context context){AppWidgetManager manager=AppWidgetManager.getInstance(context);Class<?>[] providers={ScheduleWidgetProvider.class,ScheduleWidgetCondensedProvider.class,ScheduleWidgetMiniProvider.class};for(Class<?> provider:providers){int[] ids=manager.getAppWidgetIds(new ComponentName(context,provider));if(ids==null||ids.length==0)continue;for(int id:ids)updateWidget(context,manager,id);}}
 

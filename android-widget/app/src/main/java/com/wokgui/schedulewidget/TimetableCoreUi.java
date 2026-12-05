@@ -1504,9 +1504,13 @@ final class TimetableCoreUi {
                     map.set(start+'|'+end,{start,end,type:'lunchDynamic'});
                   }
                   const ordered=[...map.values()].sort((a,b)=>min(a.start)-min(b.start)||min(a.end)-min(b.end));
-                  const ends=DAYS.flatMap(d=>(state[d]?.courses||[]).map(c=>min(c.end)));
-                  const last=ends.length?Math.max(...ends):null;
-                  return last===null?ordered.slice(0,1):ordered.filter(t=>min(t.start)<last);
+                  // Keep the complete timetable on an empty week (holidays, for example).
+                  // Otherwise remove only the rows after the final occupied row across all visible days.
+                  const occupied=new Set(DAYS.flatMap(d=>(state[d]?.courses||[]).map(c=>c.start+'|'+c.end)));
+                  if(!occupied.size)return ordered;
+                  let last=ordered.length-1;
+                  while(last>=0&&!occupied.has(ordered[last].start+'|'+ordered[last].end))last--;
+                  return ordered.slice(0,last+1);
                 }
 
                 function renderBreakSettingsV9(){

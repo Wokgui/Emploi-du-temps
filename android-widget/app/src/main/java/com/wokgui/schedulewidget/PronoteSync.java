@@ -96,7 +96,14 @@ final class PronoteSync {
             return false;
         }finally{if(conn!=null)conn.disconnect();}
     }
-    private static void refresh(Context c){new android.os.Handler(c.getMainLooper()).post(()->{ScheduleStore.refreshWidgets(c);ScheduleWidgetProvider.refreshAll(c);c.sendBroadcast(new Intent(CHANGED).setPackage(c.getPackageName()));});}
+    private static void refresh(Context c){
+        // Dispatch the fresh snapshot to every widget before a background job finishes.
+        // Keep the UI notification independent of a launcher-specific widget failure.
+        Context app=c.getApplicationContext();
+        try{ScheduleWidgetProvider.refreshAfterScheduleChange(app);}
+        catch(RuntimeException failure){android.util.Log.w("PronoteSync","Widget refresh failed",failure);}
+        finally{app.sendBroadcast(new Intent(CHANGED).setPackage(app.getPackageName()));}
+    }
     private static void notifyChange(Context c){
         try{
             if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;

@@ -9,6 +9,7 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await page.addInitScript(()=>{
    window.__pronoteSelected=false;
    window.__pronoteSaves=[];
+   window.__pronoteFixture='normal';
    window.__exitConfirmed=0;
    window.AndroidSchedule=new Proxy({},{get(t,k){return (...args)=>{
      if(k==='confirmExit'){window.__exitConfirmed++;return true}
@@ -16,7 +17,10 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
      if(k==='pronoteStatus')return window.__pronoteSelected?'PRONOTE : 7 cours reçus':'Saisie manuelle';
      if(k==='loadEffectiveCourses'){
        if(!window.__pronoteSelected)return '{}';
-       return JSON.stringify({dayOff:false,courses:[{start:'08:00',end:'09:00',label:'PRONOTE '+args[0],room:'P99',slot:1,badge:'Annulé'},{start:'10:00',end:'11:00',label:'PRONOTE '+args[0],room:'P98',slot:3,badge:'Déplacé'}]});
+       const courses=[{start:'08:00',end:'09:00',label:'PRONOTE '+args[0],room:'P99',slot:1,badge:'Annulé'},{start:'10:00',end:'11:00',label:'PRONOTE '+args[0],room:'P98',slot:3,badge:'Déplacé'}];
+       if(window.__pronoteFixture==='holiday')return JSON.stringify({dayOff:false,courses:[]});
+       if(window.__pronoteFixture==='late'&&args[0]===window.__lateDate)courses.push({start:'14:00',end:'15:00',label:'Dernier cours',room:'P97',slot:6});
+       return JSON.stringify({dayOff:false,courses});
      }
      if(k==='loadSchedule')return '';
      if(k==='saveSchedule'){window.__pronoteSaves.push(args[0]);return true}
@@ -47,12 +51,23 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P99');
  assert.equal(await page.locator('#pronoteTime782').inputValue(),'08:00 – 09:00');
  assert.equal(await page.locator('#pronoteState782').inputValue(),'Annulé');
+ const aligned=await page.locator('#pronoteDetails782 .field label,#pronoteDetails782 .field input').evaluateAll(els=>els.map(el=>getComputedStyle(el).textAlign));
+ assert.ok(aligned.length>=6&&aligned.every(x=>x==='center'),JSON.stringify(aligned));
  await page.locator('#pronoteDetails782 button').click();
  await page.locator('#weekGrid .wc.pronoteMoved782').first().tap();
  assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P98');
  assert.equal(await page.locator('#pronoteTime782').inputValue(),'10:00 – 11:00');
  await page.locator('#pronoteDetails782 button').click();
  assert.ok(!(await page.locator('#weekGrid .wh.timecol').allTextContents()).some(x=>x.includes('17:00')));
+ // Vacation: every configured hour remains, even though the entire week is empty.
+ await page.evaluate(()=>{window.__pronoteFixture='holiday';window.refreshPronoteDisplay()});
+ const holiday=await page.evaluate(()=>({slots:slots.map(s=>s.start+'|'+s.end),rows:[...document.querySelectorAll('#weekGrid .wh.timecol')].map(e=>(e.textContent.match(/\d{2}:\d{2}/g)||[]).join('|')),courses:document.querySelectorAll('#weekGrid .wc.has').length}));
+ assert.equal(holiday.courses,0);assert.ok(holiday.slots.every(t=>holiday.rows.includes(t)),JSON.stringify(holiday));
+ // A single late lesson on Friday retains all previous rows and removes only later ones.
+ await page.evaluate(()=>{const d=new Date(window.edtViewedMonday757());d.setDate(d.getDate()+4);window.__lateDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');window.__pronoteFixture='late';window.refreshPronoteDisplay()});
+ const late=await page.evaluate(()=>({rows:[...document.querySelectorAll('#weekGrid .wh.timecol')].map(e=>(e.textContent.match(/\d{2}:\d{2}/g)||[]).join('|')).filter(Boolean),until:slots.filter(s=>s.start<'14:00').map(s=>s.start+'|'+s.end),n:[...document.querySelectorAll('#weekGrid .wc.has')].filter(e=>e.textContent.includes('Dernier cours')).length}));
+ assert.equal(late.n,1);assert.equal(late.rows.at(-1),'14:00|15:00');assert.ok(late.until.every(t=>late.rows.includes(t)),JSON.stringify(late));
+ await page.evaluate(()=>{window.__pronoteFixture='normal';window.refreshPronoteDisplay()});
  await page.evaluate(()=>window.showExitConfirmation782());
  const exit=page.locator('#exitConfirmation782');
  await exit.waitFor({state:'visible'});
@@ -89,6 +104,22 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await form.locator('#cancelEdit').click();
  const typography=await page.evaluate(()=>{const title=document.getElementById('settingsTitle'),category=document.querySelector('#settingsSheet>.settingsSection86>summary');return {title:parseFloat(getComputedStyle(title).fontSize),category:parseFloat(getComputedStyle(category).fontSize),space:parseFloat(getComputedStyle(category.parentElement).marginTop)}});
  assert.ok(typography.title>typography.category&&typography.space>=13,JSON.stringify(typography));
- console.log('PRONOTE dates, navigation, today, manual preservation, no writes, and manual return passed');
+ // Native widget routing is checked at source level; no physical launcher is simulated here.
+ const native=name=>fs.readFileSync(path.join(root,'app/src/main/java/com/wokgui/schedulewidget',name+'.java'),'utf8');
+ const sync=native('PronoteSync'),provider=native('ScheduleWidgetProvider'),store=native('ScheduleStore'),upcoming=native('UpcomingCoursesService'),condensed=native('CondensedCoursesService');
+ assert.match(sync,/write\(c,id,next\)[\s\S]*if\(id.equals\(key\(c\)\)\)[\s\S]*refresh\(c\)/);
+ assert.match(sync,/refreshAfterScheduleChange\(app\)/);
+ assert.match(sync,/setPeriodic\(15\*60\*1000L\)\.setPersisted\(true\)/);
+ assert.match(provider,/refreshAfterScheduleChange\(Context context\)[\s\S]*updateAll\(context\)[\s\S]*scheduleNextBoundary\(context\)/);
+ assert.match(provider,/Class<\?>\[\] providers=\{ScheduleWidgetProvider.class,ScheduleWidgetCondensedProvider.class,ScheduleWidgetMiniProvider.class\}/);
+ assert.match(provider,/manager.updateAppWidget\(widgetId,views\)[\s\S]*manager.notifyAppWidgetViewDataChanged\(widgetId,R.id.upcomingList\)/);
+ assert.match(provider,/ACTION_MY_PACKAGE_REPLACED[\s\S]*PronoteSync.schedule\(context\);PronoteSync.refreshSoon\(context\)/);
+ assert.match(provider,/onDisabled\(Context context\)[\s\S]*ids.length>0[\s\S]*scheduleNextBoundary\(context\);return;[\s\S]*cancelBoundary\(context\)/);
+ assert.match(store,/PronoteSync.courses\(context, date\)/);
+ assert.equal((upcoming.match(/onDataSetChanged\(\) \{ reload\(\); \}/g)||[]).length,2);
+ assert.match(condensed,/onDataSetChanged\(\) \{ reload\(\); \}/);
+ for(const source of [upcoming,condensed])assert.match(source,/ScheduleStore.getCourses\(context,/);
+ assert.match(fs.readFileSync(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),/android.intent.action.MY_PACKAGE_REPLACED/);
+ console.log('PRONOTE holiday grid, last occupied row across days, centered detail fields, date navigation, manual preservation and native widget routing passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

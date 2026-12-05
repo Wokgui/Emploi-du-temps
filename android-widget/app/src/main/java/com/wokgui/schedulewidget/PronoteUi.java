@@ -98,6 +98,7 @@ final class PronoteUi {
                 html body #courseForm:has(#deleteCourse[hidden]) .leftActions85{display:none!important}
                 html body #courseForm:has(#deleteCourse[hidden]) #cancelEdit,html body #courseForm .saveLastLine button,html body .pronoteDialogActions782 .btn{box-sizing:border-box!important;width:132px!important;max-width:100%!important;min-height:42px!important;padding:9px 12px!important;font-family:inherit!important;font-size:.85rem!important;font-weight:760!important;line-height:1.2!important;text-align:center!important}
                 #pronoteDetails782,#exitConfirmation782{z-index:2000!important}
+                html body #pronoteDetails782 .field label,html body #pronoteDetails782 .field input{text-align:center!important}
                 #exitConfirmation782{z-index:2001!important}
                 .pronoteDialogActions782{display:flex;justify-content:center;gap:10px;margin-top:14px}
                 .pronoteDialogActions782.exitActions782{justify-content:space-between}
