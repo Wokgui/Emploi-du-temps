@@ -100,8 +100,8 @@ final class PronoteUi {
                 #pronoteDetails782,#exitConfirmation782{z-index:2000!important}
                 html body #pronoteDetails782 .field label,html body #pronoteDetails782 .field input{text-align:center!important}
                 #exitConfirmation782{z-index:2001!important;align-items:center!important;justify-content:center!important}
-                html body #exitConfirmation782 .sheet{box-sizing:border-box!important;width:calc(100% - 36px)!important;max-width:440px!important;margin:auto!important;padding:24px 20px 22px!important;border-radius:6px!important}
-                html body #exitConfirmation782 .sheet h3{text-align:center!important;margin:0 0 26px!important;font-size:1.12rem!important}
+                html body #exitConfirmation782 .sheet{box-sizing:border-box!important;width:92vw!important;max-width:440px!important;min-height:156px!important;margin:auto!important;padding:24px 20px 22px!important;border-radius:6px!important;display:flex!important;flex-direction:column!important;justify-content:center!important}
+                html body #exitConfirmation782 .sheet h3{text-align:center!important;margin:0 0 30px!important;font-size:1.12rem!important}
                 html body #exitConfirmation782 .exitActions782{margin-top:0!important;gap:14px!important}
                 .pronoteDialogActions782{display:flex;justify-content:center;gap:10px;margin-top:14px}
                 .pronoteDialogActions782.exitActions782{justify-content:space-between}

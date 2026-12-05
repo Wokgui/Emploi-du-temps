@@ -75,7 +75,7 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  const cb=await cancel.boundingBox(),fb=await confirm.boundingBox();
  assert.ok(Math.abs(cb.width-fb.width)<2 && Math.abs(cb.height-fb.height)<2 && cb.x<fb.x);
  const exitSheet=await exit.locator('.sheet').boundingBox(),exitHeading=await exit.locator('h3').boundingBox();
- assert.ok(exitSheet.width>=350&&exitSheet.height>=140&&cb.y-(exitHeading.y+exitHeading.height)>=24);
+ assert.ok(exitSheet.width>=350&&exitSheet.height>=140&&cb.y-(exitHeading.y+exitHeading.height)>=24,JSON.stringify({exitSheet,exitHeading,cb}));
  await cancel.click();await exit.waitFor({state:'detached'});
  await page.evaluate(()=>window.showExitConfirmation782());await confirm.click();
  await page.waitForFunction(()=>window.__exitConfirmed===1);
