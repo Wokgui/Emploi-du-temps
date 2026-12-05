@@ -44,7 +44,9 @@ final class PronoteSync {
             String label=o.optString("label"),start=o.optString("start"),end=o.optString("end"),room=o.optString("room");
             int slot=0;String color="",badge="";
             for(ScheduleData.Course old:manual){if(old.start.equals(start)&&old.end.equals(end))slot=old.slot;if(old.label.equalsIgnoreCase(label)){color=old.color;badge=old.badge;}}
+            if("Annulé".equals(badge)||"Déplacé".equals(badge))badge="";
             if(o.optBoolean("cancelled")){badge="Annulé";color="";}
+            else if(o.optBoolean("moved"))badge="Déplacé";
             out.add(new ScheduleData.Course(start,end,label,room,slot,false,color,badge));
         }
         return out;
@@ -80,7 +82,9 @@ final class PronoteSync {
             boolean changed,notify;
             synchronized(PronoteSync.class){
                 JSONObject current=read(c,id);if(!enabled(current)||!raw.equals(current.optString("url"))||Thread.currentThread().isInterrupted())return true;
-                JSONObject previous=current.optJSONObject("cache");changed=previous==null||!previous.toString().equals(parsed.toString());
+                JSONObject previous=current.optJSONObject("cache");
+                parsed=PronoteCalendar.markMoved(parsed,previous);
+                changed=previous==null||!previous.toString().equals(parsed.toString());
                 JSONObject next=new JSONObject(current.toString()).put("cache",parsed).put("last",System.currentTimeMillis());next.remove("error");write(c,id,next);
                 notify=changed&&previous!=null&&next.optBoolean("notify");
             }

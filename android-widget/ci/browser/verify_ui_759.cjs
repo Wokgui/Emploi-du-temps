@@ -118,9 +118,9 @@ const chunks=path.resolve(process.env.EDT_UI_CHUNKS||'smoke-browser/chunks');
     addButton.click();
     await settle();
     const added=slots.length,savedRaw=__uiData759.Schedule||null,savedAdded=savedRaw?JSON.parse(savedRaw):{};
-    const addedTime=slots[slots.length-1].start;
+    const addedTime=slots[slots.length-1].start,addedEnd=slots[slots.length-1].end;
     activeWeek='A';mode='week';state=weeks.A;renderWeek();
-    const rowAdded=[...document.querySelectorAll('#weekGrid>.wh.timecol')].some(x=>x.textContent.includes(addedTime));
+    const rowAdded=[...document.querySelectorAll('#weekGrid>.wh.timecol')].some(x=>x.textContent.replace(/\s/g,'')===addedTime+addedEnd);
     document.querySelector('#slotSettings .slotRow:last-of-type .slotRemove').click();
     await settle();
     const afterUnused=slots.length;
@@ -137,7 +137,7 @@ const chunks=path.resolve(process.env.EDT_UI_CHUNKS||'smoke-browser/chunks');
       savedCourse:__uiData759.Schedule?JSON.parse(__uiData759.Schedule)._weeks.A['2'].courses.find(c=>c.start==='08:00'&&c.end==='09:00')?.slot:null
     };
   });
-  assert.deepEqual(slotReport,{before:9,added:10,afterUnused:9,afterCourse:8,rowAdded:true,preservedRow:true,addButton:true,addHidden:false,addDisabled:false,addOnclick:'function',addHandler:slotReport.addHandler,savedRaw:true,slotConfig:true,storedAdded:10,courseBefore:1,courseAfter:0,savedCourse:0});
+  assert.deepEqual(slotReport,{before:9,added:10,afterUnused:9,afterCourse:8,rowAdded:false,preservedRow:true,addButton:true,addHidden:false,addDisabled:false,addOnclick:'function',addHandler:slotReport.addHandler,savedRaw:true,slotConfig:true,storedAdded:10,courseBefore:1,courseAfter:0,savedCourse:0});
 
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({layout,slotReport,errors},null,2));

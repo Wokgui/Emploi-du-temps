@@ -41,6 +41,32 @@ public class PronoteCalendarTest {
         assertEquals("218",first(after,"2026-12-04").getString("room"));
         assertEquals("10:00",first(after,"2026-12-04").getString("start"));
     }
+    @Test public void frenchMarkersAndHomonyms() throws Exception {
+        JSONObject data=PronoteCalendar.parse(calendar(
+            event("a","20261204T080000","20261204T090000","SUMMARY:Allemand (Cours annulé)\r\nDESCRIPTION:Classe(s): 4G1\\nSalle(s): 217\r\n"),
+            event("b","20261204T100000","20261204T110000","SUMMARY:Allemand\r\nDESCRIPTION:Classe(s): 4G1\\nSalle(s): 218\\nStatut : Déplacé\r\n")));
+        JSONArray rows=data.getJSONObject("days").getJSONArray("2026-12-04");
+        assertEquals("4G1",rows.getJSONObject(0).getString("label"));
+        assertEquals("217",rows.getJSONObject(0).getString("room"));
+        assertTrue(rows.getJSONObject(0).getBoolean("cancelled"));
+        assertEquals("218",rows.getJSONObject(1).getString("room"));
+        assertTrue(rows.getJSONObject(1).getBoolean("moved"));
+        assertFalse(rows.getJSONObject(1).optBoolean("cancelled"));
+    }
+    @Test public void stableUidMoveAcrossDaysAndNoInventedCancellation() throws Exception {
+        JSONObject before=PronoteCalendar.parse(calendar(
+            event("same","20261204T080000","20261204T090000","SUMMARY:Allemand\r\n"),
+            event("absent","20261204T090000","20261204T100000","SUMMARY:Allemand\r\n")));
+        JSONObject next=PronoteCalendar.parse(calendar(event("same","20261205T100000","20261205T110000","SUMMARY:Allemand\r\n")));
+        PronoteCalendar.markMoved(next,before);
+        JSONObject row=first(next,"2026-12-05");
+        assertTrue(row.getBoolean("moved"));
+        assertFalse(row.optBoolean("cancelled"));
+        assertFalse(next.getJSONObject("days").has("2026-12-04"));
+        JSONObject unchanged=PronoteCalendar.parse(calendar(event("same","20261205T100000","20261205T110000","SUMMARY:Allemand\r\n")));
+        PronoteCalendar.markMoved(unchanged,next);
+        assertTrue(first(unchanged,"2026-12-05").getBoolean("moved"));
+    }
     @Test(expected=IllegalArgumentException.class) public void emptyFeedRejected() throws Exception {
         PronoteCalendar.parse(calendar());
     }

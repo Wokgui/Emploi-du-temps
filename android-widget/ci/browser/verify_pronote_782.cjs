@@ -9,12 +9,14 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await page.addInitScript(()=>{
    window.__pronoteSelected=false;
    window.__pronoteSaves=[];
+   window.__exitConfirmed=0;
    window.AndroidSchedule=new Proxy({},{get(t,k){return (...args)=>{
+     if(k==='confirmExit'){window.__exitConfirmed++;return true}
      if(k==='isPronoteSelected')return window.__pronoteSelected;
      if(k==='pronoteStatus')return window.__pronoteSelected?'PRONOTE : 7 cours reçus':'Saisie manuelle';
      if(k==='loadEffectiveCourses'){
        if(!window.__pronoteSelected)return '{}';
-       return JSON.stringify({dayOff:false,courses:[{start:'08:00',end:'09:00',label:'PRONOTE '+args[0],room:'P99',slot:1}]});
+       return JSON.stringify({dayOff:false,courses:[{start:'08:00',end:'09:00',label:'PRONOTE '+args[0],room:'P99',slot:1,badge:'Annulé'},{start:'10:00',end:'11:00',label:'PRONOTE '+args[0],room:'P98',slot:3,badge:'Déplacé'}]});
      }
      if(k==='loadSchedule')return '';
      if(k==='saveSchedule'){window.__pronoteSaves.push(args[0]);return true}
@@ -37,14 +39,53 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await page.waitForFunction(()=>document.querySelector('#weekGrid .cellLabel')?.textContent.includes('PRONOTE')||[...document.querySelectorAll('#weekGrid .cellLabel')].some(x=>x.textContent.includes('PRONOTE')));
  const first=await page.locator('#weekGrid .cellLabel').allTextContents();
  assert.ok(first.some(x=>x.includes('PRONOTE')));
+ const cancelled=page.locator('#weekGrid .wc.pronoteCancelled782').first();
+ assert.equal(await cancelled.locator('.pronoteStatusBadge782').textContent(),'Annulé');
+ assert.equal(await cancelled.locator('.cellLabel').evaluate(el=>getComputedStyle(el).textDecorationLine),'line-through');
+ await cancelled.tap();
+ assert.match(await page.locator('#pronoteCourse782').inputValue(),/^PRONOTE /);
+ assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P99');
+ assert.equal(await page.locator('#pronoteTime782').inputValue(),'08:00 – 09:00');
+ assert.equal(await page.locator('#pronoteState782').inputValue(),'Annulé');
+ await page.locator('#pronoteDetails782 button').click();
+ await page.locator('#weekGrid .wc.pronoteMoved782').first().tap();
+ assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P98');
+ assert.equal(await page.locator('#pronoteTime782').inputValue(),'10:00 – 11:00');
+ await page.locator('#pronoteDetails782 button').click();
+ assert.ok(!(await page.locator('#weekGrid .wh.timecol').allTextContents()).some(x=>x.includes('17:00')));
+ await page.evaluate(()=>window.showExitConfirmation782());
+ const exit=page.locator('#exitConfirmation782');
+ await exit.waitFor({state:'visible'});
+ const cancel=exit.getByRole('button',{name:'Annuler'}),confirm=exit.getByRole('button',{name:'Confirmer'});
+ const cb=await cancel.boundingBox(),fb=await confirm.boundingBox();
+ assert.ok(Math.abs(cb.width-fb.width)<2 && Math.abs(cb.height-fb.height)<2 && cb.x<fb.x);
+ await cancel.click();assert.equal(await exit.count(),0);
+ await page.evaluate(()=>window.showExitConfirmation782());await confirm.click();
+ assert.equal(await page.evaluate(()=>window.__exitConfirmed),1);
+ await page.evaluate(()=>document.getElementById('exitConfirmation782').remove());
  await page.locator('#weekNext757').click();
  await page.waitForFunction(before=>{const now=[...document.querySelectorAll('#weekGrid .cellLabel')].map(x=>x.textContent);return now.some(x=>x.includes('PRONOTE')&&!before.includes(x))},first);
  await page.evaluate(()=>{window.setModeFromAndroid('today');window.refreshPronoteDisplay()});
  await page.waitForFunction(()=>document.querySelector('#todayList')?.textContent.includes('PRONOTE'));
+ await page.locator('#todayList .todayCourse.pronoteMoved782').tap();
+ assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P98');
+ await page.locator('#pronoteDetails782 button').click();
+ await page.locator('#todayNext757').click();
+ await page.locator('#todayList .todayCourse.pronoteCancelled782').tap();
+ assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P99');
+ assert.equal(await page.locator('#pronoteCourse782').inputValue(),await page.evaluate(()=>{const d=window.edtViewedDate757();return 'PRONOTE '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}));
+ await page.locator('#pronoteDetails782 button').click();
  const result=await page.evaluate(()=>({manualUntouched:JSON.stringify(weeks)===window.__manualBefore,noWrites:window.__pronoteSaves.length===window.__savedBefore}));
  assert.equal(result.manualUntouched,true);assert.equal(result.noWrites,true);
  await page.evaluate(()=>{window.__pronoteSelected=false;window.setModeFromAndroid('week');window.refreshPronoteDisplay()});
  await page.waitForFunction(()=>!document.querySelector('#weekGrid')?.textContent.includes('PRONOTE'));
+ await page.evaluate(()=>{window.setModeFromAndroid('edit');window.openEditor(null)});
+ const form=page.locator('#courseForm');
+ const saveBox=await form.locator('button[type=submit]').boundingBox(),cancelBox=await form.locator('#cancelEdit').boundingBox();
+ assert.ok(saveBox && cancelBox && Math.abs(saveBox.width-cancelBox.width)<2 && Math.abs(saveBox.height-cancelBox.height)<2 && Math.abs(saveBox.x-cancelBox.x)<2 && saveBox.y>cancelBox.y);
+ await form.locator('#cancelEdit').click();
+ const typography=await page.evaluate(()=>{const title=document.getElementById('settingsTitle'),category=document.querySelector('#settingsSheet>.settingsSection86>summary');return {title:parseFloat(getComputedStyle(title).fontSize),category:parseFloat(getComputedStyle(category).fontSize),space:parseFloat(getComputedStyle(category.parentElement).marginTop)}});
+ assert.ok(typography.title>typography.category&&typography.space>=13,JSON.stringify(typography));
  console.log('PRONOTE dates, navigation, today, manual preservation, no writes, and manual return passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

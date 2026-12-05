@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private boolean uiInjectionInFlight = false;
     private boolean skipNextResumeRefresh = false;
     private boolean heavyPanelBenchmarkStarted = false;
+    private android.window.OnBackInvokedCallback exitBackCallback;
     private final TextRecognizer textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
 
     @Override
@@ -103,6 +104,11 @@ public class MainActivity extends Activity {
                 ensureUiReady();
             }
         });
+        if (Build.VERSION.SDK_INT >= 33) {
+            exitBackCallback = this::requestExitConfirmation;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, exitBackCallback);
+        }
         webView.loadUrl("file:///android_asset/index.html");
     }
 
@@ -151,7 +157,31 @@ public class MainActivity extends Activity {
     private android.content.BroadcastReceiver pronoteReceiver;
 
     @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        requestExitConfirmation();
+    }
+
+    private void requestExitConfirmation() {
+        if (isFinishing()) return;
+        if (webView != null && pageLoaded) {
+            webView.evaluateJavascript("window.showExitConfirmation782 ? window.showExitConfirmation782() : false",
+                result -> { if (!"true".equals(result) && !isFinishing()) showNativeExitConfirmation(); });
+        } else showNativeExitConfirmation();
+    }
+
+    private void showNativeExitConfirmation() {
+        new android.app.AlertDialog.Builder(this)
+            .setMessage("Quitter l’application ?")
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Confirmer", (dialog, which) -> finish())
+            .show();
+    }
+
+    @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && exitBackCallback != null)
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(exitBackCallback);
         if (pronoteReceiver != null) unregisterReceiver(pronoteReceiver);
         textRecognizer.close();
         if (resumeSnapshotView != null) resumeSnapshotView.setImageDrawable(null);
@@ -670,6 +700,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void setCurrentWeek(String letter) { ScheduleStore.setCurrentWeekLetter(MainActivity.this, letter); }
 
+        @JavascriptInterface public void confirmExit() { runOnUiThread(MainActivity.this::finish); }
         @JavascriptInterface public boolean isPronoteSelected() { return PronoteSync.selected(MainActivity.this); }
         @JavascriptInterface public String pronoteStatus() { return PronoteSync.status(MainActivity.this); }
         @JavascriptInterface public void configurePronote() { runOnUiThread(() -> PronoteSync.showDialog(MainActivity.this, MainActivity.this::refreshScheduleAndUi)); }

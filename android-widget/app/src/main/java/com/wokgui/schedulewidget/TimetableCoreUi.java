@@ -634,6 +634,7 @@ final class TimetableCoreUi {
                       const timeText=adv.appShowTimes!==false?'<div class="time"><strong>'+esc(c.start)+'</strong><br>'+esc(c.end)+'</div>':'<div class="time"></div>';
                       row.innerHTML=timeText+'<div><div class="label">'+esc(c.label)+(c.uncertain?'<span class="ocrFlag">⚠ '+T().uncertain+'</span>':'')+'</div>'+roomText+'</div>'+(cur?'<div class="badge">'+(uiLang()==='de'?'Läuft':(uiLang()==='en'?'In class':'En cours'))+'</div>':'');
                       const base=(weeks[currentWeek]&&weeks[currentWeek][todayDay()])?weeks[currentWeek][todayDay()].courses:[];let idx=base.findIndex(x=>x.start===c.start&&x.label===c.label);if(idx<0)idx=base.findIndex(x=>x.label===c.label);if(idx>=0){const captured=idx;row.onclick=()=>{activeWeek=currentWeek;selected=todayDay();editing=captured;openEditor(captured)}}
+                      if(window.pronoteBindCourse782)window.pronoteBindCourse782(row,c);
                     }else if(ev.type==='gap'){
                       row.className='todayCourse gap';row.innerHTML='<div class="time"><strong>'+clock(ev.start)+'</strong><br>'+clock(ev.end)+'</div><div><div class="label">'+esc(breaks.gapLabel)+'</div><div class="room">'+durationLabel(ev.end-ev.start)+'</div></div>'+(breaks.showGapBadge?'<div class="badge gap">'+T().gaps+'</div>':'');
                     }else{
@@ -1502,7 +1503,10 @@ final class TimetableCoreUi {
                     const b=lunchBounds(),start=clock(b.start),end=clock(b.end);
                     map.set(start+'|'+end,{start,end,type:'lunchDynamic'});
                   }
-                  return [...map.values()].sort((a,b)=>min(a.start)-min(b.start)||min(a.end)-min(b.end));
+                  const ordered=[...map.values()].sort((a,b)=>min(a.start)-min(b.start)||min(a.end)-min(b.end));
+                  const ends=DAYS.flatMap(d=>(state[d]?.courses||[]).map(c=>min(c.end)));
+                  const last=ends.length?Math.max(...ends):null;
+                  return last===null?ordered.slice(0,1):ordered.filter(t=>min(t.start)<last);
                 }
 
                 function renderBreakSettingsV9(){
@@ -1660,13 +1664,14 @@ final class TimetableCoreUi {
                     if(typeof weeks==='undefined')return;
                     const td=typeof todayKey==='function'?todayKey():2,today=weeks[currentWeek]&&weeks[currentWeek][td]?weeks[currentWeek][td].courses:[];
                     document.querySelectorAll('#todayList .todayCourse:not(.gap):not(.lunch)').forEach(row=>{
+                      if(row.__pronoteCourse782)return;
                       const start=((row.querySelector('.time strong')||{}).textContent||'').trim();const c=today.find(x=>x.start===start);setPill(row.querySelector('.label'),courseBadge(c));
                     });
                     const grid=document.getElementById('weekGrid');
                     if(grid&&typeof state!=='undefined'){
                       const kids=Array.from(grid.children);for(let p=6;p+5<kids.length;p+=6){
                         const timeText=(kids[p].textContent||'').match(/[0-2]?[0-9]:[0-5][0-9]/g);if(!timeText||!timeText.length)continue;const start=timeText[0];
-                        for(let i=0;i<5;i++){const cell=kids[p+1+i];if(!cell||!cell.classList.contains('has'))continue;const c=state[DAYS[i]].courses.find(x=>x.start===start);setPill(cell.querySelector('.cellLabel'),courseBadge(c))}
+                        for(let i=0;i<5;i++){const cell=kids[p+1+i];if(!cell||!cell.classList.contains('has')||cell.__pronoteCourse782)continue;const c=state[DAYS[i]].courses.find(x=>x.start===start);setPill(cell.querySelector('.cellLabel'),courseBadge(c))}
                       }
                     }
                     if(typeof state!=='undefined'&&state[selected])document.querySelectorAll('#editList .editCourse').forEach((row,i)=>{const c=state[selected].courses[i];setPill(row.querySelector('.label'),courseBadge(c))});
@@ -1695,6 +1700,7 @@ final class TimetableCoreUi {
                       const c=ev.course;row.className='todayCourse'+(cur===c?' current':'');
                       row.innerHTML=`<div class="time"><strong>${esc(c.start)}</strong><br>${esc(c.end)}</div><div><div class="label">${esc(c.label)}${badgeHtml(c)}</div><div class="room">salle ${esc(c.room||'—')}${c.slot?` · heure ${c.slot}`:''}</div></div>${cur===c?'<div class="badge">En cours</div>':''}`;
                       row.onclick=()=>{activeWeek=currentWeek;selected=d;editing=state[d].courses.indexOf(c);openEditor(editing)};
+                      if(window.pronoteBindCourse782)window.pronoteBindCourse782(row,c);
                     }else if(ev.type==='gap'){
                       const label=gapLabelText(),labelHtml=label?'<div class="label">'+esc(label)+'</div>':'';
                       row.className='todayCourse gap';
@@ -1724,6 +1730,7 @@ final class TimetableCoreUi {
                       }
                       cell.innerHTML=`<div><div class="cellLabel">${esc(c.label)}${badgeHtml(c)}</div><div class="cellRoom">${esc(c.room||'—')}</div></div>`;
                       cell.onclick=()=>{selected=d;editing=state[d].courses.indexOf(c);openEditor(editing)};
+                      if(window.pronoteBindCourse782)window.pronoteBindCourse782(cell,c);
                     }else if(lunchRow&&lunchForDay(courses)){
                       cell.className='wc lunchCell dynamicLunchCell';
                       const label=lunchLabelText();
