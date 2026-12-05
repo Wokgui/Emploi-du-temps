@@ -11,7 +11,8 @@ const sizing=read('app/src/main/java/com/wokgui/schedulewidget/CondensedRowSizin
 const gradle=read('app/build.gradle');
 
 assert.match(provider,/String adapterIdentity="edt:\/\/widget\/"\+widgetId\+"\/courses\/"\+format/);
-assert.match(provider,/[?]auto="\+\(automaticDensity[?]1:0\)/);
+assert.match(provider,/[?]date="\+date.get\(Calendar.YEAR\)\+"-"\+date.get\(Calendar.DAY_OF_YEAR\)/);
+assert.match(provider,/&auto="\+\(automaticDensity[?]1:0\)/);
 assert.match(provider,/&density="\+AdvancedSettingsStore[.]widgetDensityPercent\(context\)/);
 assert.match(provider,/&font="\+Math[.]round\(UiSettingsStore[.]widgetFontScale\(context\)[*]100f\)/);
 assert.match(provider,/&chrome="\+AdvancedSettingsStore[.]widgetBarChromeDp\(context\)/);
