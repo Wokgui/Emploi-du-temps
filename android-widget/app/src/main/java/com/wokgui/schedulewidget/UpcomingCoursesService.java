@@ -127,7 +127,7 @@ public class UpcomingCoursesService extends RemoteViewsService {
             Target target = resolveTarget(now, nowMin);
             if (target == null) return;
 
-            List<ScheduleData.Course> courses = ScheduleStore.getCourses(context, target.date);
+            List<ScheduleData.Course> courses = WidgetCourses.visible(ScheduleStore.getCourses(context, target.date));
             boolean automaticDensity = AdvancedSettingsStore.widgetAutoDensity(context);
             int courseLimit = AdvancedSettingsStore.upcomingCount(context);
             int firstCourse = automaticDensity && courseLimit == 0 ? 0 : target.firstCourse;
@@ -496,7 +496,7 @@ public class UpcomingCoursesService extends RemoteViewsService {
             ScheduleStore.ensureInitialized(context);
             targetDate = resolveTargetDate();
             if (targetDate == null) return;
-            List<ScheduleData.Course> courses = ScheduleStore.getCourses(context, targetDate);
+            List<ScheduleData.Course> courses = WidgetCourses.visible(ScheduleStore.getCourses(context, targetDate));
             if (courses == null || courses.isEmpty()) { targetDate = null; return; }
 
             for (int slot = 1; slot <= 4; slot++) addSlot(courses, slot);

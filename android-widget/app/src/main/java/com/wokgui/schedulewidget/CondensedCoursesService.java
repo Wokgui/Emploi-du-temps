@@ -105,14 +105,13 @@ public final class CondensedCoursesService extends RemoteViewsService {
             Target target = resolveTarget(now, nowMin);
             if (target == null) return;
 
-            List<ScheduleData.Course> courses = ScheduleStore.getCourses(context, target.date);
+            List<ScheduleData.Course> courses = WidgetCourses.visible(ScheduleStore.getCourses(context, target.date));
             boolean automaticDensity = AdvancedSettingsStore.widgetAutoDensity(context);
             int courseLimit = AdvancedSettingsStore.upcomingCount(context);
             int firstCourse = automaticDensity && courseLimit == 0 ? 0 : target.firstCourse;
             if (courses == null || courses.isEmpty() || firstCourse >= courses.size()) return;
 
             boolean futureDay = !sameDay(now, target.date);
-            boolean firstVisibleCourse = true;
             int day = target.date.get(Calendar.DAY_OF_WEEK);
             int lunchStart = AdvancedSettingsStore.weekLunchStartMinute(context, day);
             int lunchEnd = AdvancedSettingsStore.weekLunchEndMinute(context, day);
@@ -143,12 +142,11 @@ public final class CondensedCoursesService extends RemoteViewsService {
                         Item.COURSE,
                         order,
                         courseProgress(now, target.date, start, ScheduleData.toMinutes(course.end)),
-                        relativeLabel(now, target.date, course, futureDay && firstVisibleCourse),
+                        relativeLabel(now, target.date, course, false),
                         course.uncertain,
                         course.color
                 ));
                 addedCourses++;
-                firstVisibleCourse = false;
                 previousEnd = ScheduleData.toMinutes(course.end);
             }
             // Automatic fitting keeps the complete chronological list. The provider's
@@ -229,6 +227,8 @@ public final class CondensedCoursesService extends RemoteViewsService {
             if (!adaptiveHost) {
                 views.setTextViewTextSize(R.id.rowCondensedTime, TypedValue.COMPLEX_UNIT_SP, 7f * effectiveScale);
                 views.setTextViewTextSize(R.id.rowCondensedTitle, TypedValue.COMPLEX_UNIT_SP, 9f * effectiveScale);
+                views.setTextViewTextSize(R.id.rowCondensedMeta, TypedValue.COMPLEX_UNIT_SP, 9f * effectiveScale);
+                views.setTextViewTextSize(R.id.rowCondensedRoom, TypedValue.COMPLEX_UNIT_SP, 9f * effectiveScale);
             }
 
             views.setViewVisibility(R.id.rowContent, View.GONE);
@@ -265,12 +265,15 @@ public final class CondensedCoursesService extends RemoteViewsService {
 
             String title = item.label;
             if (item.uncertain) title = "⚠ " + title;
-            String meta = item.type == Item.COURSE ? condensedMeta(item) : "";
-            if (!meta.isEmpty()) title += " · " + meta;
+            boolean courseRow = item.type == Item.COURSE;
+            String meta = courseRow && AdvancedSettingsStore.showRemaining(context) ? item.relative : "";
+            String room = courseRow && AdvancedSettingsStore.showRoom(context) ? item.room : "";
             views.setTextViewText(R.id.rowCondensedTitle, title);
             views.setTextViewText(R.id.rowCondensedTime, AdvancedSettingsStore.showTimes(context) ? startTime(item.time) : "");
-            views.setTextViewText(R.id.rowCondensedMeta, "");
-            views.setViewVisibility(R.id.rowCondensedMeta, View.GONE);
+            views.setTextViewText(R.id.rowCondensedMeta, meta);
+            views.setTextViewText(R.id.rowCondensedRoom, room);
+            views.setViewVisibility(R.id.rowCondensedMeta, courseRow ? (meta.isEmpty() ? View.INVISIBLE : View.VISIBLE) : View.GONE);
+            views.setViewVisibility(R.id.rowCondensedRoom, courseRow ? (room.isEmpty() ? View.INVISIBLE : View.VISIBLE) : View.GONE);
 
             int accent;
             if (item.type != Item.COURSE) {
@@ -293,6 +296,8 @@ public final class CondensedCoursesService extends RemoteViewsService {
                 views.setInt(R.id.rowCondensedContent, "setBackgroundColor", background);
                 views.setTextColor(R.id.rowCondensedTime, dark ? 0xFF5D6B82 : 0xFFFFFFFF);
                 views.setTextColor(R.id.rowCondensedTitle, dark ? 0xFF17213A : 0xFFFFFFFF);
+                views.setTextColor(R.id.rowCondensedMeta, dark ? 0xFF17213A : 0xFFFFFFFF);
+                views.setTextColor(R.id.rowCondensedRoom, dark ? 0xFF17213A : 0xFFFFFFFF);
                 views.setInt(R.id.rowCondensedTitle, "setGravity", Gravity.START | Gravity.CENTER_VERTICAL);
                 accent = "stripe".equals(classMode) ? assigned
                         : WidgetPaletteStore.courseColor(context, item.order, item.sourceLabel, item.colorId);
@@ -308,17 +313,9 @@ public final class CondensedCoursesService extends RemoteViewsService {
                 views.setOnClickFillInIntent(R.id.rowCondensedTime, fill);
                 views.setOnClickFillInIntent(R.id.rowCondensedTitle, fill);
                 views.setOnClickFillInIntent(R.id.rowCondensedMeta, fill);
+                views.setOnClickFillInIntent(R.id.rowCondensedRoom, fill);
             }
             return views;
-        }
-
-        private String condensedMeta(Item item) {
-            List<String> parts = new ArrayList<>();
-            if (AdvancedSettingsStore.showRoom(context)) {
-                parts.add(UiSettingsStore.t(context, "room") + " " + (item.room.isEmpty() ? "—" : item.room));
-            }
-            if (AdvancedSettingsStore.showRemaining(context) && !item.relative.isEmpty()) parts.add(item.relative);
-            return String.join(" · ", parts);
         }
 
         private String startTime(String range) {

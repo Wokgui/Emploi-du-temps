@@ -68,46 +68,33 @@
                     android:background="#1677E8" />
             </FrameLayout>
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center_vertical"
-                android:paddingLeft="3dp">
-                <TextView
-                    android:id="@+id/rowCondensedTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center_vertical"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:includeFontPadding="false"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="3sp"
-                    android:autoSizeMaxTextSize="9sp"
-                    android:autoSizeStepGranularity="1sp"
-                    android:textColor="#17213A"
-                    android:textStyle="bold" />
-                <TextView
-                    android:id="@+id/rowCondensedMeta"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <ProgressBar
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:paddingLeft="3dp" android:baselineAligned="false">
+                <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                    <TextView android:id="@+id/rowCondensedTitle" android:layout_width="0dp" android:layout_height="match_parent"
+                    android:layout_weight="1" android:gravity="start|center_vertical" android:ellipsize="end" android:maxLines="1"
+                    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="3sp" android:autoSizeMaxTextSize="9sp" android:autoSizeStepGranularity="1sp" android:textColor="#17213A" android:textStyle="bold" />
+                    <ProgressBar
                 android:id="@+id/rowCondensedCourseProgress"
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="48dp"
+                android:layout_width="24dp"
                 android:layout_height="3dp"
-                android:layout_marginLeft="5dp"
-                android:layout_marginRight="6dp"
+                android:layout_marginLeft="2dp"
+                android:layout_marginRight="2dp"
                 android:visibility="gone"
                 android:max="1000"
                 android:progress="0"
                 android:progressTint="#1677E8"
                 android:progressBackgroundTint="#D8E0EA" />
+                </LinearLayout>
+                <TextView android:id="@+id/rowCondensedMeta" android:layout_width="0dp" android:layout_height="match_parent"
+                    android:layout_weight="1" android:gravity="center" android:ellipsize="end" android:maxLines="1"
+                    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="3sp" android:autoSizeMaxTextSize="9sp" android:autoSizeStepGranularity="1sp" android:textColor="#17213A" android:textStyle="bold" />
+                <TextView android:id="@+id/rowCondensedRoom" android:layout_width="0dp" android:layout_height="match_parent"
+                    android:layout_weight="2" android:gravity="end|center_vertical" android:ellipsize="end" android:maxLines="1"
+                    android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="3sp" android:autoSizeMaxTextSize="9sp" android:autoSizeStepGranularity="1sp" android:textColor="#17213A" android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

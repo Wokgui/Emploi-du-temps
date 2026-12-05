@@ -135,6 +135,17 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  assert.match(condensed,/onDataSetChanged\(\) \{ reload\(\); \}/);
  for(const source of [upcoming,condensed])assert.match(source,/ScheduleStore.getCourses\(context,/);
  assert.match(fs.readFileSync(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),/android.intent.action.MY_PACKAGE_REPLACED/);
+ // All three widget formats filter cancellations before building their rows.
+ assert.equal((upcoming.match(/WidgetCourses\.visible\(ScheduleStore\.getCourses\(context,/g)||[]).length,2);
+ assert.match(condensed,/WidgetCourses\.visible\(ScheduleStore\.getCourses\(context,/);
+ assert.match(progress,/WidgetCourses\.visible\(courses\)\.isEmpty\(\)/);
+ assert.match(condensed,/setTextViewText\(R.id.rowCondensedMeta, meta\)/);
+ assert.match(condensed,/setTextViewText\(R.id.rowCondensedRoom, room\)/);
+ for(const file of ['widget_adaptive_condensed_row.xml','widget_course_row.xml']){
+   const xml=fs.readFileSync(path.join(root,'app/src/main/res/layout',file),'utf8');
+   assert.match(xml,/rowCondensedMeta"[^>]+android:gravity="center"/);
+   assert.match(xml,/rowCondensedRoom"[^>]+android:gravity="end\|center_vertical"/);
+ }
  const modes=native('WidgetModeStore');
  assert.match(modes,/date.add\(Calendar.DAY_OF_YEAR,dayOffset/);
  assert.match(modes,/offset=reset\?0:Math.min/);
