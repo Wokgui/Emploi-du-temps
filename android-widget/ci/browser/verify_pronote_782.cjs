@@ -18,7 +18,7 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
      if(k==='loadEffectiveCourses'){
        if(!window.__pronoteSelected)return '{}';
        const courses=[{start:'08:00',end:'09:00',label:'PRONOTE '+args[0],room:'P99',slot:1,badge:'Annulé'},{start:'10:00',end:'11:00',label:'PRONOTE '+args[0],room:'P98',slot:3,badge:'Déplacé'}];
-       if(window.__pronoteFixture==='holiday')return JSON.stringify({dayOff:false,courses:[]});
+       if(window.__pronoteFixture==='holiday'||(window.__pronoteFixture==='emptyToday'&&args[0]===window.__emptyDate))return JSON.stringify({dayOff:false,courses:[]});
        if(window.__pronoteFixture==='late'&&args[0]===window.__lateDate)courses.push({start:'14:00',end:'15:00',label:'Dernier cours',room:'P97',slot:6});
        return JSON.stringify({dayOff:false,courses});
      }
@@ -74,6 +74,8 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  const cancel=exit.getByRole('button',{name:'Annuler'}),confirm=exit.getByRole('button',{name:'Confirmer'});
  const cb=await cancel.boundingBox(),fb=await confirm.boundingBox();
  assert.ok(Math.abs(cb.width-fb.width)<2 && Math.abs(cb.height-fb.height)<2 && cb.x<fb.x);
+ const exitSheet=await exit.locator('.sheet').boundingBox(),exitHeading=await exit.locator('h3').boundingBox();
+ assert.ok(exitSheet.width>=350&&exitSheet.height>=140&&cb.y-(exitHeading.y+exitHeading.height)>=24);
  await cancel.click();await exit.waitFor({state:'detached'});
  await page.evaluate(()=>window.showExitConfirmation782());await confirm.click();
  await page.waitForFunction(()=>window.__exitConfirmed===1);
@@ -82,6 +84,13 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  await page.waitForFunction(before=>{const now=[...document.querySelectorAll('#weekGrid .cellLabel')].map(x=>x.textContent);return now.some(x=>x.includes('PRONOTE')&&!before.includes(x))},first);
  await page.evaluate(()=>{window.setModeFromAndroid('today');window.refreshPronoteDisplay()});
  await page.waitForFunction(()=>document.querySelector('#todayList')?.textContent.includes('PRONOTE'));
+ const viewedKey=await page.evaluate(()=>{const d=window.edtViewedDate757();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')});
+ assert.ok((await page.locator('#todayList').textContent()).includes('PRONOTE '+viewedKey));
+ await page.evaluate(key=>{window.__emptyDate=key;window.__pronoteFixture='emptyToday';window.refreshPronoteDisplay()},viewedKey);
+ assert.equal(await page.locator('#todayList .todayCourse').count(),0);
+ assert.equal(await page.locator('#todayProgress').evaluate(e=>e.style.width),'0%');
+ assert.equal(await page.locator('#scaleStart').textContent(),'');
+ await page.evaluate(()=>{window.__pronoteFixture='normal';window.refreshPronoteDisplay()});
  await page.locator('#todayList .todayCourse.pronoteMoved782').tap();
  assert.equal(await page.locator('#pronoteRoom782').inputValue(),'P98');
  await page.locator('#pronoteDetails782 button').click();
@@ -120,6 +129,19 @@ const root=path.resolve(__dirname,'../..'),chunks=path.resolve(process.env.EDT_U
  assert.match(condensed,/onDataSetChanged\(\) \{ reload\(\); \}/);
  for(const source of [upcoming,condensed])assert.match(source,/ScheduleStore.getCourses\(context,/);
  assert.match(fs.readFileSync(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),/android.intent.action.MY_PACKAGE_REPLACED/);
+ const modes=native('WidgetModeStore');
+ assert.match(modes,/date.add\(Calendar.DAY_OF_YEAR,dayOffset/);
+ assert.match(modes,/offset=reset\?0:Math.min/);
+ assert.match(provider,/WidgetModeStore.navigate\(context,id,ACTION_DATE_TODAY.equals\(action\)\)/);
+ assert.match(provider,/setOnClickPendingIntent\(R.id.widgetToday,datePending/);
+ assert.match(provider,/setOnClickPendingIntent\(R.id.widgetNext,datePending/);
+ for(const source of [upcoming,condensed]){assert.match(source,/WidgetModeStore.displayDate\(context,widgetId,now\)/);assert.doesNotMatch(source,/add < 21/)}
+ for(const file of ['widget_schedule.xml','widget_schedule_adaptive.xml']){
+   const xml=fs.readFileSync(path.join(root,'app/src/main/res/layout',file),'utf8');assert.match(xml,/widgetToday[\s\S]*widgetNext/);
+ }
+ assert.doesNotMatch(fs.readFileSync(path.join(root,'app/src/main/res/layout/activity_main.xml'),'utf8'),/android:indeterminate="true"/);
+ console.log('Dated widgets, empty current day, exit dialog and startup indicator passed (widget routing source checks)');
  console.log('PRONOTE holiday grid, last occupied row across days, centered detail fields, date navigation, manual preservation and native widget routing passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
+

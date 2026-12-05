@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
         showResumeSnapshot();
         if (skipNextResumeRefresh) {
             skipNextResumeRefresh = false;
+            if (pageLoaded && uiInjected) revealWebViewStable();
             return;
         }
         if (webView == null || !pageLoaded) return;
@@ -733,3 +734,4 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exportAllSettings() { runOnUiThread(MainActivity.this::exportAllSettings); }
     }
 }
+

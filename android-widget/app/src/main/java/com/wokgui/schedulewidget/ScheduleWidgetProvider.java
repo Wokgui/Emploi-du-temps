@@ -20,10 +20,22 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     static final String ACTION_BOUNDARY = "com.wokgui.schedulewidget.BOUNDARY";
     static final String ACTION_TOGGLE_MODE = "com.wokgui.schedulewidget.TOGGLE_MODE";
 
+    static final String ACTION_DATE_NEXT = "com.wokgui.schedulewidget.DATE_NEXT";
+    static final String ACTION_DATE_TODAY = "com.wokgui.schedulewidget.DATE_TODAY";
+
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) { ScheduleStore.ensureInitialized(context); PronoteSync.schedule(context); int expected=WidgetLayoutStore.formatForProviderClass(getClass()); for (int id : appWidgetIds) { WidgetLayoutStore.set(context,id,expected); updateWidget(context, manager, id); } scheduleNextBoundary(context); ReminderScheduler.reschedule(context); }
     @Override public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action=intent==null?null:intent.getAction();
+        if(ACTION_DATE_NEXT.equals(action)||ACTION_DATE_TODAY.equals(action)){
+            int id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);
+            AppWidgetManager manager=AppWidgetManager.getInstance(context);
+            if(id!=AppWidgetManager.INVALID_APPWIDGET_ID&&manager.getAppWidgetInfo(id)!=null){
+                WidgetModeStore.navigate(context,id,ACTION_DATE_TODAY.equals(action));
+                updateWidget(context,manager,id);
+            }
+            return;
+        }
         boolean restarting=Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
         if(restarting){PronoteSync.schedule(context);PronoteSync.refreshSoon(context);}
         if(restarting||ACTION_REFRESH.equals(action)||ACTION_BOUNDARY.equals(action)||ACTION_TOGGLE_MODE.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_DATE_CHANGED.equals(action)){
@@ -57,13 +69,22 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         boolean automaticDensity=AdvancedSettingsStore.widgetAutoDensity(context);
         boolean condensedAdaptive=automaticDensity&&format==WidgetLayoutStore.FORMAT_CONDENSED;
         RemoteViews views=new RemoteViews(context.getPackageName(),condensedAdaptive?R.layout.widget_schedule_adaptive:R.layout.widget_schedule);
-        views.setViewVisibility(R.id.widgetHeader,View.GONE);views.setViewVisibility(R.id.currentCard,View.GONE);views.setViewVisibility(R.id.btnWidgetMode,View.GONE);
+        views.setViewVisibility(R.id.widgetHeader,View.VISIBLE);
+        Calendar now=Calendar.getInstance(),date=WidgetModeStore.displayDate(context,widgetId,now);
+        String lang=UiSettingsStore.language(context);
+        java.util.Locale locale="de".equals(lang)?java.util.Locale.GERMANY:"en".equals(lang)?java.util.Locale.UK:java.util.Locale.FRANCE;
+        java.text.SimpleDateFormat dateFormat=new java.text.SimpleDateFormat("EEE dd/MM",locale);
+        views.setTextViewText(R.id.tvTileDate,dateFormat.format(date.getTime()));
+        views.setContentDescription(R.id.widgetToday,"de".equals(lang)?"Heute":"en".equals(lang)?"Today":"Aujourd’hui");
+        views.setContentDescription(R.id.widgetNext,"de".equals(lang)?"Nächster Tag":"en".equals(lang)?"Next day":"Jour suivant");
+        views.setOnClickPendingIntent(R.id.widgetToday,datePending(context,widgetId,ACTION_DATE_TODAY));
+        views.setOnClickPendingIntent(R.id.widgetNext,datePending(context,widgetId,ACTION_DATE_NEXT));views.setViewVisibility(R.id.currentCard,View.GONE);views.setViewVisibility(R.id.btnWidgetMode,View.GONE);
         // Every format owns an opaque surface. The previous transparent classic surface made the launcher wallpaper bleed through.
         int surface=0xFFF7F9FC;
         views.setInt(R.id.widgetRoot,"setBackgroundColor",surface);views.setInt(R.id.widgetBody,"setBackgroundColor",surface);views.setInt(R.id.emptyUpcoming,"setBackgroundColor",surface);
         views.setTextColor(R.id.emptyUpcoming,0xFF64748B);
         views.setTextViewText(R.id.emptyUpcoming,UiSettingsStore.t(context,"noCourse"));
-        int dayProgressValue=dayProgress(context);
+        int dayProgressValue=WidgetModeStore.dayOffset(context,widgetId,now)==0?dayProgress(context):0;
         configureEdgeBar(views,R.id.widgetTopBar,R.id.dayProgressTop,R.id.dayColorTop,
                 AdvancedSettingsStore.widgetTopBarMode(context),AdvancedSettingsStore.widgetTopBarColor(context),dayProgressValue);
         configureEdgeBar(views,R.id.widgetBottomBar,R.id.dayProgress,R.id.dayColorBottom,
@@ -89,7 +110,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             // Collection adapters are cached by their intent identity. Include every sizing input so
             // launchers create a fresh single ListView factory when automatic fitting is toggled.
             String adapterIdentity="edt://widget/"+widgetId+"/courses/"+format
-                    +"?auto="+(automaticDensity?1:0)
+                    +"?date="+date.get(Calendar.YEAR)+"-"+date.get(Calendar.DAY_OF_YEAR)+"&auto="+(automaticDensity?1:0)
                     +"&density="+AdvancedSettingsStore.widgetDensityPercent(context)
                     +"&font="+Math.round(UiSettingsStore.widgetFontScale(context)*100f)
                     +"&chrome="+AdvancedSettingsStore.widgetBarChromeDp(context);
@@ -103,6 +124,13 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         }
         manager.updateAppWidget(widgetId,views);
         if (!adaptiveRows) manager.notifyAppWidgetViewDataChanged(widgetId,R.id.upcomingList);
+    }
+
+    private static PendingIntent datePending(Context c,int id,String action){
+        Intent i=new Intent(c,ScheduleWidgetProvider.class).setAction(action)
+                .setData(Uri.parse("edt://widget/"+id+"/"+action))
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
+        return PendingIntent.getBroadcast(c,id,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static void configureEdgeBar(RemoteViews views,int containerId,int progressId,int colorId,
@@ -120,3 +148,4 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     private static PendingIntent boundaryPendingIntent(Context context){Intent i=new Intent(context,ScheduleWidgetProvider.class).setAction(ACTION_BOUNDARY);return PendingIntent.getBroadcast(context,9107,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private static void cancelBoundary(Context context){AlarmManager a=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);if(a!=null)a.cancel(boundaryPendingIntent(context));}
 }
+

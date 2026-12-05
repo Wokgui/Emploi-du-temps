@@ -200,23 +200,9 @@ public final class CondensedCoursesService extends RemoteViewsService {
         }
 
         private Target resolveTarget(Calendar now, int nowMin) {
-            List<ScheduleData.Course> today = ScheduleStore.getCourses(context, now);
-            if (today != null) {
-                for (int i = 0; i < today.size(); i++) {
-                    if (ScheduleData.toMinutes(today.get(i).end) > nowMin) {
-                        return new Target((Calendar) now.clone(), i);
-                    }
-                }
-            }
-
-            Calendar cursor = (Calendar) now.clone();
-            cursor.add(Calendar.DAY_OF_YEAR, 1);
-            for (int add = 0; add < 21; add++) {
-                List<ScheduleData.Course> list = ScheduleStore.getCourses(context, cursor);
-                if (list != null && !list.isEmpty()) return new Target((Calendar) cursor.clone(), 0);
-                cursor.add(Calendar.DAY_OF_YEAR, 1);
-            }
-            return null;
+            Calendar date=WidgetModeStore.displayDate(context,widgetId,now);
+            // Never silently skip to another day, even if this day is empty or already finished.
+            return new Target(date,0);
         }
 
         @Override
@@ -232,7 +218,7 @@ public final class CondensedCoursesService extends RemoteViewsService {
             boolean automaticDensity = AdvancedSettingsStore.widgetAutoDensity(context);
             int fittedHeight = automaticDensity
                     ? CondensedRowSizing.autoRowHeightDp(widgetHeightDp, items.size(), position,
-                            AdvancedSettingsStore.widgetBarChromeDp(context))
+                            AdvancedSettingsStore.widgetBarChromeDp(context)+WidgetModeStore.DATE_HEADER_DP)
                     : CondensedRowSizing.rowHeightForPercent(densityPercent);
             float requestedScale = UiSettingsStore.widgetFontScale(context);
             float effectiveScale = automaticDensity
@@ -384,3 +370,4 @@ public final class CondensedCoursesService extends RemoteViewsService {
         @Override public boolean hasStableIds() { return true; }
     }
 }
+

@@ -65,6 +65,9 @@ final class PronoteSync {
     }
     static void refreshSoon(Context c){
         if(!selected(c))return;
+        JSONObject current=read(c,key(c));
+        long elapsed=System.currentTimeMillis()-current.optLong("last",0);
+        if(elapsed>=0&&elapsed<5*60*1000L&&!current.has("error"))return;
         JobScheduler js=c.getSystemService(JobScheduler.class);if(js==null||js.getPendingJob(NOW)!=null)return;
         js.schedule(new JobInfo.Builder(NOW,new ComponentName(c,PronoteJobService.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
     }
@@ -167,3 +170,4 @@ final class PronoteSync {
         });dialog.show();
     }
 }
+

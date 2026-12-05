@@ -177,22 +177,9 @@ public class UpcomingCoursesService extends RemoteViewsService {
         }
 
         private Target resolveTarget(Calendar now, int nowMin) {
-            List<ScheduleData.Course> today = ScheduleStore.getCourses(context, now);
-            if (today != null) {
-                for (int i = 0; i < today.size(); i++) {
-                    ScheduleData.Course c = today.get(i);
-                    if (ScheduleData.toMinutes(c.end) > nowMin) return new Target((Calendar) now.clone(), i);
-                }
-            }
-
-            Calendar cursor = (Calendar) now.clone();
-            cursor.add(Calendar.DAY_OF_YEAR, 1);
-            for (int add = 0; add < 21; add++) {
-                List<ScheduleData.Course> list = ScheduleStore.getCourses(context, cursor);
-                if (list != null && !list.isEmpty()) return new Target((Calendar) cursor.clone(), 0);
-                cursor.add(Calendar.DAY_OF_YEAR, 1);
-            }
-            return null;
+            Calendar date=WidgetModeStore.displayDate(context,widgetId,now);
+            // Never silently skip to another day, even if this day is empty or already finished.
+            return new Target(date,0);
         }
 
         private void appendBreaks(int from, int to, int lunchStart, int lunchEnd) {
@@ -333,7 +320,7 @@ public class UpcomingCoursesService extends RemoteViewsService {
             int sizingHeight = adaptiveHost
                     ? WidgetHeightSizing.adaptiveEstimateHeightDp(widgetHeightDp) : widgetHeightDp;
             int fittedHeight = automaticDensity
-                    ? CondensedRowSizing.autoRowHeightDp(sizingHeight, items.size(), position, AdvancedSettingsStore.widgetBarChromeDp(context))
+                    ? CondensedRowSizing.autoRowHeightDp(sizingHeight, items.size(), position, AdvancedSettingsStore.widgetBarChromeDp(context)+WidgetModeStore.DATE_HEADER_DP)
                     : 54;
             float scale = UiSettingsStore.widgetFontScale(context);
             float automaticScale = automaticDensity
@@ -530,22 +517,7 @@ public class UpcomingCoursesService extends RemoteViewsService {
         }
 
         private Calendar resolveTargetDate() {
-            Calendar now = Calendar.getInstance();
-            int nowMinute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-            List<ScheduleData.Course> today = ScheduleStore.getCourses(context, now);
-            if (today != null && !today.isEmpty()) {
-                int lastEnd = 0;
-                for (ScheduleData.Course c : today) lastEnd = Math.max(lastEnd, ScheduleData.toMinutes(c.end));
-                if (nowMinute < lastEnd) return (Calendar) now.clone();
-            }
-            Calendar cursor = (Calendar) now.clone();
-            cursor.add(Calendar.DAY_OF_YEAR, 1);
-            for (int i = 0; i < 21; i++) {
-                List<ScheduleData.Course> list = ScheduleStore.getCourses(context, cursor);
-                if (list != null && !list.isEmpty()) return (Calendar) cursor.clone();
-                cursor.add(Calendar.DAY_OF_YEAR, 1);
-            }
-            return null;
+            return WidgetModeStore.displayDate(context,widgetId,Calendar.getInstance());
         }
 
         private void addSlot(List<ScheduleData.Course> courses, int slot) {
@@ -606,6 +578,7 @@ public class UpcomingCoursesService extends RemoteViewsService {
             v.setViewVisibility(R.id.rowCondensedContent, View.GONE);
             v.setViewVisibility(R.id.rowMiniContent, View.VISIBLE);
             v.setTextViewText(R.id.rowMiniTitle, "Emploi du temps");
+            v.setViewVisibility(R.id.rowMiniHeader, widgetId==AppWidgetManager.INVALID_APPWIDGET_ID?View.VISIBLE:View.GONE);
 
             float scale = UiSettingsStore.widgetFontScale(context);
             Bundle options = widgetId == AppWidgetManager.INVALID_APPWIDGET_ID ? null
@@ -628,11 +601,11 @@ public class UpcomingCoursesService extends RemoteViewsService {
                 int minHeight = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
                 int maxHeight = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
                 int contentHeight = WidgetHeightSizing.contentHeightDp(minHeight, maxHeight, landscape,
-                        108, AdvancedSettingsStore.widgetBarChromeDp(context), 72);
+                        108, AdvancedSettingsStore.widgetBarChromeDp(context)+WidgetModeStore.DATE_HEADER_DP, 72);
                 v.setViewLayoutHeight(R.id.rowRoot, contentHeight, TypedValue.COMPLEX_UNIT_DIP);
                 v.setViewLayoutHeight(R.id.rowMiniContent, contentHeight, TypedValue.COMPLEX_UNIT_DIP);
                 v.setViewLayoutHeight(R.id.rowMiniHeader, 20, TypedValue.COMPLEX_UNIT_DIP);
-                v.setViewLayoutHeight(R.id.rowMiniTimeline, Math.max(52, contentHeight - 20), TypedValue.COMPLEX_UNIT_DIP);
+                v.setViewLayoutHeight(R.id.rowMiniTimeline, Math.max(52, contentHeight - (widgetId==AppWidgetManager.INVALID_APPWIDGET_ID?20:0)), TypedValue.COMPLEX_UNIT_DIP);
             }
 
             for (int i = 0; i < CELL_IDS.length; i++) {
@@ -701,3 +674,4 @@ public class UpcomingCoursesService extends RemoteViewsService {
         @Override public boolean hasStableIds() { return true; }
     }
 }
+

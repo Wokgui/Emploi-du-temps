@@ -65,8 +65,9 @@ final class CalendarNavigation757Ui {
                 function gaps757(list){try{if(window.dynamicGapSegments)return window.dynamicGapSegments(list)||[]}catch(e){}const out=[],a=list.slice().sort((x,y)=>min757(x.start)-min757(y.start));for(let i=0;i<a.length-1;i++){const s=min757(a[i].end),e=min757(a[i+1].start);if(e>s)out.push({start:s,end:e})}return out}
                 function lunch757(list){try{return window.lunchForDay?window.lunchForDay(list):null}catch(e){return null}}
                 function renderViewedToday757(){
-                  const date=viewedDate757(),letter=weekLetter757(date);if(dayOffset757===0){todayHead757(date,current757());return}
+                  const date=viewedDate757(),letter=weekLetter757(date);if(dayOffset757===0&&!(window.isPronoteDisplay782&&window.isPronoteDisplay782())&&date.getDay()!==0&&date.getDay()!==6){todayHead757(date,current757());return}
                   const day=dayKey757(date),eff=effective757(date),list=Array.isArray(eff.courses)?eff.courses.slice():[],box=document.getElementById('todayList'),adv=loadAdv757();todayHead757(date,letter);if(!box)return;box.innerHTML='';const banner=document.getElementById('exceptionTodayBanner');if(banner)banner.remove();const progress=document.getElementById('todayProgress');
+                  if(!list.length||eff.dayOff){const ss=document.getElementById('scaleStart'),se=document.getElementById('scaleEnd');if(ss)ss.textContent='';if(se)se.textContent=''}
                   if(eff.dayOff){box.innerHTML='<div class="empty">'+tr757('Jour sans cours','No class','Unterrichtsfrei')+'</div>';if(progress)progress.style.width='0%';return}
                   if(!list.length){box.innerHTML='<div class="empty">'+tr757('Aucun cours ce jour.','No class that day.','An diesem Tag kein Unterricht.')+'</div>';if(progress)progress.style.width='0%';return}
                   const actual=actual757(date),now=new Date(),nowM=now.getHours()*60+now.getMinutes(),events=list.map(c=>({type:'course',start:min757(c.start),end:min757(c.end),course:c}));
@@ -91,3 +92,4 @@ final class CalendarNavigation757Ui {
             """;
     }
 }
+

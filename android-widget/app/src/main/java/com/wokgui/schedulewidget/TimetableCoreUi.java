@@ -1757,7 +1757,7 @@ final class TimetableCoreUi {
                   const imported=window.pronoteDisplayWeek782&&window.pronoteDisplayWeek782(activeWeek,'week');
                   state=imported||weeks[activeWeek];$('weekTitleLetter').textContent=activeWeek;
                   try {
-                  const box=$('weekGrid'),times=dynamicWeekTimes();box.innerHTML='';
+                  const box=$('weekGrid'),times=dynamicWeekTimes();box.innerHTML='';box.dataset.weekRowCount=String(times.length);box.dataset.weekFullRowCount=String(Math.max(times.length,slots.length));
                   const corner=document.createElement('div');corner.className='wh timecol';corner.textContent='H';box.appendChild(corner);
                   for(const d of DAYS){const h=document.createElement('div');h.className='wh day';h.textContent=NAMES[d];box.appendChild(h)}
                   for(const t of times)appendRegularWeekRow(box,t);
@@ -2056,3 +2056,4 @@ final class TimetableCoreUi {
     }
 
 }
+

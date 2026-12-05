@@ -53,8 +53,10 @@ final class Feedback676Ui {
                   const navTop=Math.floor(bottom.getBoundingClientRect().top),scrollTop=Math.ceil(scroller.getBoundingClientRect().top);
                   const available=Math.max(120,navTop-scrollTop-2);
                   const columns=Math.max(1,grid.querySelectorAll(':scope > .wh.day').length+1);
-                  const rows=Math.max(1,Math.ceil(grid.children.length/columns));
-                  grid.style.setProperty('--week676-grid-height',available+'px');scroller.style.height=available+'px';
+                  const rows=1+grid.querySelectorAll(':scope > .wh.timecol:not(:first-child)').length;
+                  const fullRows=Math.max(rows,1+(Number(grid.dataset.weekFullRowCount)||0));
+                  const shown=window.isPronoteDisplay782&&window.isPronoteDisplay782()&&rows<fullRows?Math.max(60,Math.round(available*rows/fullRows)):available;
+                  grid.style.setProperty('--week676-grid-height',shown+'px');scroller.style.height=available+'px';
                   body.classList.toggle('edtWeekCompact676',isActive&&available/rows<38);
                   const viewTop=week.getBoundingClientRect().top,offset=Math.max(0,scrollTop-viewTop);
                   week.style.height=Math.ceil(offset+available)+'px';
@@ -82,3 +84,4 @@ final class Feedback676Ui {
             """;
     }
 }
+

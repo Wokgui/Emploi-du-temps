@@ -11,9 +11,11 @@
         <ProgressBar android:id="@+id/dayProgressTop" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:max="1000" android:progress="0" android:progressTint="#1677E8" android:progressBackgroundTint="#D8E0EA" />
         <TextView android:id="@+id/dayColorTop" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:background="#1677E8" />
     </FrameLayout>
-    <LinearLayout android:id="@+id/widgetHeader" android:layout_width="match_parent" android:layout_height="0dp" android:visibility="gone" android:orientation="horizontal">
-        <TextView android:id="@+id/tvTileDate" android:layout_width="0dp" android:layout_height="0dp" />
-        <TextView android:id="@+id/btnWidgetMode" android:layout_width="0dp" android:layout_height="0dp" />
+    <LinearLayout android:id="@+id/widgetHeader" android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical" android:paddingStart="5dp" android:paddingEnd="3dp" android:orientation="horizontal">
+        <TextView android:id="@+id/tvTileDate" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#334155" android:textSize="10sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnWidgetMode" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+        <TextView android:id="@+id/widgetToday" android:layout_width="32dp" android:layout_height="24dp" android:gravity="center" android:background="@drawable/widget_day_button" android:text="↶" android:textSize="17sp" android:textStyle="bold" android:textColor="#1677E8" android:contentDescription="Aujourd’hui" />
+        <TextView android:id="@+id/widgetNext" android:layout_width="32dp" android:layout_height="24dp" android:layout_marginStart="3dp" android:gravity="center" android:background="@drawable/widget_day_button" android:text="›" android:textSize="22sp" android:textStyle="bold" android:textColor="#1677E8" android:contentDescription="Jour suivant" />
     </LinearLayout>
     <LinearLayout android:id="@+id/currentCard" android:layout_width="match_parent" android:layout_height="0dp" android:visibility="gone" android:orientation="vertical">
         <TextView android:id="@+id/tvKindActive" android:layout_width="0dp" android:layout_height="0dp" />
@@ -34,3 +36,4 @@
         <TextView android:id="@+id/dayColorBottom" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:background="#1677E8" />
     </FrameLayout>
 </LinearLayout>
+
